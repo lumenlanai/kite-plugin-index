@@ -1,0 +1,233 @@
+package main
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+)
+
+var (
+	namePattern     = regexp.MustCompile(`^[a-z][a-z0-9-]{1,39}$`)
+	prefixPattern   = regexp.MustCompile(`^[a-z][a-z0-9]{1,15}$`)
+	versionPattern  = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-([0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*))?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$`)
+	protocolPattern = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
+)
+
+type reservedName struct {
+	Name       string `json:"name"`
+	ToolPrefix string `json:"toolPrefix"`
+}
+
+func (p reservedName) valid() bool {
+	return namePattern.MatchString(p.Name) && prefixPattern.MatchString(p.ToolPrefix)
+}
+
+type releaseSource struct {
+	JSON     json.RawMessage
+	Identity reservedName
+}
+
+type builtinEntry struct {
+	Name     string   `json:"name"`
+	Editions []string `json:"editions"`
+}
+
+type builtinSource struct {
+	Entry    builtinEntry
+	Identity reservedName
+}
+
+func loadSources(root string) ([]releaseSource, []builtinSource, error) {
+	releaseDir := filepath.Join(root, "releases")
+	names, err := sourceDirs(releaseDir)
+	if err != nil {
+		return nil, nil, err
+	}
+	var releases []releaseSource
+	for _, name := range names {
+		if !namePattern.MatchString(name) {
+			return nil, nil, fmt.Errorf("invalid release name %q", name)
+		}
+		versions, err := sourceDirs(filepath.Join(releaseDir, name))
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, version := range versions {
+			if !validVersion(version) {
+				return nil, nil, fmt.Errorf("invalid release version %s/%s", name, version)
+			}
+			dir := filepath.Join(releaseDir, name, version)
+			release, err := readRelease(root, dir, name, version)
+			if err != nil {
+				return nil, nil, fmt.Errorf("%s: %w", dir, err)
+			}
+			releases = append(releases, release)
+		}
+	}
+
+	builtinDir := filepath.Join(root, "builtin")
+	names, err = sourceDirs(builtinDir)
+	if err != nil {
+		return nil, nil, err
+	}
+	var builtins []builtinSource
+	for _, name := range names {
+		dir := filepath.Join(builtinDir, name)
+		entry, err := readBuiltin(dir, name)
+		if err != nil {
+			return nil, nil, fmt.Errorf("%s: %w", dir, err)
+		}
+		builtins = append(builtins, entry)
+	}
+	return releases, builtins, nil
+}
+
+func sourceDirs(path string) ([]string, error) {
+	entries, err := os.ReadDir(path)
+	if err != nil {
+		return nil, err
+	}
+	var dirs []string
+	for _, entry := range entries {
+		if entry.Name() == ".gitkeep" && entry.Type().IsRegular() {
+			continue
+		}
+		if !entry.IsDir() {
+			return nil, fmt.Errorf("%s: expected a directory", filepath.Join(path, entry.Name()))
+		}
+		dirs = append(dirs, entry.Name())
+	}
+	return dirs, nil
+}
+
+func readRelease(root, dir, name, version string) (releaseSource, error) {
+	releasePath := filepath.Join(dir, "release.json")
+	data, err := readSigned(root, releasePath, releasePath+".sig")
+	if err != nil {
+		return releaseSource{}, err
+	}
+	var release struct {
+		Name           string `json:"name"`
+		Version        string `json:"version"`
+		Protocol       string `json:"protocol"`
+		Source         string `json:"source"`
+		ManifestSHA256 string `json:"manifestSha256"`
+		Artifacts      []struct {
+			Platform string `json:"platform"`
+			URL      string `json:"url"`
+			SHA256   string `json:"sha256"`
+		} `json:"artifacts"`
+	}
+	if err := json.Unmarshal(data, &release); err != nil {
+		return releaseSource{}, fmt.Errorf("decode release.json: %w", err)
+	}
+	if release.Name != name || release.Version != version {
+		return releaseSource{}, fmt.Errorf("release.json name and version must match %s/%s", name, version)
+	}
+
+	manifest, err := os.ReadFile(filepath.Join(dir, "plugin.json"))
+	if err != nil {
+		return releaseSource{}, err
+	}
+	digest := sha256.Sum256(manifest)
+	if !strings.EqualFold(release.ManifestSHA256, hex.EncodeToString(digest[:])) {
+		return releaseSource{}, fmt.Errorf("plugin.json does not match manifestSha256")
+	}
+	identity, manifestVersion, err := readManifest(manifest, name)
+	if err != nil {
+		return releaseSource{}, err
+	}
+	if manifestVersion != version {
+		return releaseSource{}, fmt.Errorf("plugin.json version must match %s", version)
+	}
+	if (release.Source != "official" && release.Source != "builtin") ||
+		!protocolPattern.MatchString(release.Protocol) || len(release.Artifacts) == 0 {
+		return releaseSource{}, fmt.Errorf("invalid release.json source, protocol or artifacts")
+	}
+	platforms := make(map[string]bool)
+	for _, artifact := range release.Artifacts {
+		digest, err := hex.DecodeString(artifact.SHA256)
+		if err != nil || len(digest) != sha256.Size || artifact.Platform == "" ||
+			platforms[artifact.Platform] || !validArtifactURL(artifact.URL, name, version) {
+			return releaseSource{}, fmt.Errorf("invalid artifact for platform %q", artifact.Platform)
+		}
+		platforms[artifact.Platform] = true
+	}
+	return releaseSource{JSON: data, Identity: identity}, nil
+}
+
+func validArtifactURL(rawURL, name, version string) bool {
+	address, err := url.Parse(rawURL)
+	if err != nil || address.Scheme != "https" || !strings.EqualFold(address.Hostname(), "plugins.lumenlan.com") ||
+		(address.Port() != "" && address.Port() != "443") || address.User != nil || address.RawQuery != "" ||
+		address.ForceQuery || address.Fragment != "" {
+		return false
+	}
+	filename, ok := strings.CutPrefix(address.Path, "/v1/packages/"+name+"/"+version+"/")
+	return ok && filename != "" && filename != "." && filename != ".." && !strings.ContainsAny(filename, "/\\")
+}
+
+func readBuiltin(dir, name string) (builtinSource, error) {
+	data, err := os.ReadFile(filepath.Join(dir, "plugin.json"))
+	if err != nil {
+		return builtinSource{}, err
+	}
+	identity, _, err := readManifest(data, name)
+	if err != nil {
+		return builtinSource{}, err
+	}
+	editions, err := readJSON[[]string](filepath.Join(dir, "editions.json"))
+	if err != nil {
+		return builtinSource{}, err
+	}
+	if editions == nil {
+		return builtinSource{}, fmt.Errorf("editions.json must contain an array")
+	}
+	seen := make(map[string]bool)
+	for _, edition := range editions {
+		if (edition != "personal" && edition != "cloud" && edition != "team") || seen[edition] {
+			return builtinSource{}, fmt.Errorf("invalid or duplicate edition %q", edition)
+		}
+		seen[edition] = true
+	}
+	return builtinSource{Entry: builtinEntry{Name: name, Editions: editions}, Identity: identity}, nil
+}
+
+func readManifest(data []byte, name string) (reservedName, string, error) {
+	var manifest struct {
+		Name       string `json:"name"`
+		Version    string `json:"version"`
+		Extensions struct {
+			Kite struct {
+				ToolPrefix string `json:"toolPrefix"`
+			} `json:"com.lumenlan.kite"`
+		} `json:"extensions"`
+	}
+	if err := json.Unmarshal(data, &manifest); err != nil {
+		return reservedName{}, "", fmt.Errorf("decode plugin.json: %w", err)
+	}
+	identity := reservedName{Name: manifest.Name, ToolPrefix: manifest.Extensions.Kite.ToolPrefix}
+	if !identity.valid() || manifest.Name != name {
+		return reservedName{}, "", fmt.Errorf("invalid plugin.json name or toolPrefix for %s", name)
+	}
+	return identity, manifest.Version, nil
+}
+
+func validVersion(version string) bool {
+	match := versionPattern.FindStringSubmatch(version)
+	if len(version) > 64 || match == nil {
+		return false
+	}
+	for id := range strings.SplitSeq(match[5], ".") {
+		if len(id) > 1 && id[0] == '0' && strings.Trim(id, "0123456789") == "" {
+			return false
+		}
+	}
+	return true
+}
