@@ -1,0 +1,38 @@
+name: Check plugin directory
+
+on:
+  pull_request:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Verify directory sources
+        run: go run ./cmd/indextool verify
+      - name: Test directory tooling
+        run: go test ./...
+      - name: Scan the checkout and Git history
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+            'https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz' \
+            --output gitleaks.tar.gz
+          sha256sum --check <<'CHECKSUM'
+          551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz
+          CHECKSUM
+          tar -xzf gitleaks.tar.gz gitleaks
+          ./gitleaks dir --redact "$GITHUB_WORKSPACE"
+          ./gitleaks git --redact --log-opts='--all' "$GITHUB_WORKSPACE"

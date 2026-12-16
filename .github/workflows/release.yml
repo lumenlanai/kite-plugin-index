@@ -1,0 +1,67 @@
+name: Publish plugin directory
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plugin-directory-publication
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    environment: plugin-release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Verify directory sources
+        run: go run ./cmd/indextool verify
+      - name: Fetch the previous directory and build its successor
+        id: directory
+        shell: bash
+        env:
+          PLUGIN_INDEX_URL: ${{ vars.PLUGIN_INDEX_URL }}
+        run: |
+          : "${PLUGIN_INDEX_URL:?Configure PLUGIN_INDEX_URL in plugin-release}"
+          previous="$RUNNER_TEMP/previous-index.json"
+          fetch() {
+            curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+              --max-time 30 --retry 2 --output "$2" "$1"
+          }
+          if fetch "$PLUGIN_INDEX_URL" "$previous" && fetch "$PLUGIN_INDEX_URL.sig" "$previous.sig"; then
+            go run ./cmd/indextool build --prev "$previous" --prev-sig "$previous.sig"
+            echo 'has_previous=true' >> "$GITHUB_OUTPUT"
+          else
+            python3 .github/scripts/check-first-release.py
+            go run ./cmd/indextool build --first
+            echo 'has_previous=false' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Check that every reserved pair remains
+        if: steps.directory.outputs.has_previous == 'true'
+        run: go run ./cmd/indextool check-reserved --prev "$RUNNER_TEMP/previous-index.json" --next index.json
+      - name: Sign the directory
+        env:
+          PLUGIN_SIGNING_KEY: ${{ secrets.PLUGIN_SIGNING_KEY }}
+          PLUGIN_SIGNING_KEY_ID: ${{ vars.PLUGIN_SIGNING_KEY_ID }}
+        run: go run ./cmd/indextool sign
+      - name: Install the Alibaba Cloud OSS client
+        run: python3 -m pip install --target "$RUNNER_TEMP/oss-sdk" 'oss2==2.19.1'
+      - name: Upload the signed directory to OSS
+        env:
+          PLUGIN_OSS_ENDPOINT: ${{ vars.PLUGIN_OSS_ENDPOINT }}
+          PLUGIN_OSS_BUCKET: ${{ vars.PLUGIN_OSS_BUCKET }}
+          PLUGIN_OSS_ACCESS_KEY_ID: ${{ secrets.PLUGIN_OSS_ACCESS_KEY_ID }}
+          PLUGIN_OSS_ACCESS_KEY_SECRET: ${{ secrets.PLUGIN_OSS_ACCESS_KEY_SECRET }}
+          PLUGIN_INDEX_URL: ${{ vars.PLUGIN_INDEX_URL }}
+          HAS_PREVIOUS: ${{ steps.directory.outputs.has_previous }}
+        run: PYTHONPATH="$RUNNER_TEMP/oss-sdk" python3 .github/scripts/upload-directory.py
