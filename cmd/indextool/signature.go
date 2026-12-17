@@ -59,7 +59,7 @@ func publicKey(root, keyID string) (ed25519.PublicKey, error) {
 	return ed25519.PublicKey(decoded), nil
 }
 
-func signIndex(root string) error {
+func signIndex(root, out string) error {
 	keyID := os.Getenv("PLUGIN_SIGNING_KEY_ID")
 	public, err := publicKey(root, keyID)
 	if err != nil {
@@ -88,5 +88,22 @@ func signIndex(root string) error {
 	if err != nil {
 		return err
 	}
-	return writeJSON(path+".sig", signature{KeyID: keyID, Sig: base64.StdEncoding.EncodeToString(ed25519.Sign(key, data))})
+	releases, _, err := loadSources(root)
+	if err != nil {
+		return err
+	}
+	writeSignature := func(target string, body []byte) error {
+		envelope := signature{KeyID: keyID, Sig: base64.StdEncoding.EncodeToString(ed25519.Sign(key, body))}
+		return writeJSON(target, envelope)
+	}
+	for _, release := range releases {
+		dir := release.outputDir(out)
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			return err
+		}
+		if err := writeSignature(filepath.Join(dir, "release.json.sig"), release.JSON); err != nil {
+			return err
+		}
+	}
+	return writeSignature(path+".sig", data)
 }

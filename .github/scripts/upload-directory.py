@@ -1,5 +1,6 @@
-"""Publish the index and its detached signature to the configured OSS bucket."""
+"""Publish packages, release signatures, and the directory to OSS in order."""
 
+import argparse
 import os
 from pathlib import Path
 import re
@@ -7,6 +8,10 @@ from urllib.parse import unquote, urlsplit
 
 import oss2
 
+
+parser = argparse.ArgumentParser()
+parser.add_argument("stage", type=Path, help="directory produced by indextool stage and sign")
+stage = parser.parse_args().stage
 
 endpoint = os.environ["PLUGIN_OSS_ENDPOINT"]
 origin = urlsplit(endpoint)
@@ -32,6 +37,46 @@ bucket = oss2.Bucket(auth, endpoint, os.environ["PLUGIN_OSS_BUCKET"], region=reg
 headers = {"Content-Type": "application/json", "Cache-Control": "no-cache"}
 index = Path("index.json").read_bytes()
 signature = Path("index.json.sig").read_bytes()
+
+
+def upload_staged(path, immutable):
+    key = path.relative_to(stage).as_posix()
+    data = path.read_bytes()
+    try:
+        existing = bucket.get_object(key).read()
+    except oss2.exceptions.NoSuchKey:
+        existing = None
+    if existing == data:
+        return
+    if immutable and existing is not None:
+        raise SystemExit(f"Published object differs from staged bytes: {key}")
+    object_headers = {"Content-Type": "application/json" if path.name in (
+        "release.json", "plugin.json", "release.json.sig"
+    ) else "application/zip"}
+    if immutable:
+        object_headers["x-oss-forbid-overwrite"] = "true"
+    bucket.put_object(key, data, headers=object_headers)
+
+
+packages = stage / "v1" / "packages"
+if not packages.is_dir():
+    raise SystemExit(f"Staged packages directory is missing: {packages}")
+files = sorted(path for path in packages.rglob("*") if path.is_file())
+signatures = [path for path in files if path.suffix == ".sig"]
+for path in files:
+    if path.suffix != ".sig":
+        upload_staged(path, immutable=True)
+
+# A formatting-only edit can pass the field-level immutability check. Confirm
+# that each signature covers the original bytes stored at the origin.
+for path in signatures:
+    release_key = path.relative_to(stage).with_suffix("").as_posix()
+    source = Path("releases").joinpath(*path.relative_to(packages).with_suffix("").parts)
+    if bucket.get_object(release_key).read() != source.read_bytes():
+        raise SystemExit(f"Published release bytes differ from the signing source: {release_key}")
+
+for path in signatures:
+    upload_staged(path, immutable=False)
 
 try:
     bucket.put_object(signature_key, signature, headers=headers)

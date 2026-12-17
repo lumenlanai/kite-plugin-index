@@ -32,6 +32,7 @@ func (p reservedName) valid() bool {
 type releaseSource struct {
 	releaseID
 	JSON      json.RawMessage
+	Manifest  json.RawMessage
 	Identity  reservedName
 	Artifacts []artifact
 }
@@ -183,7 +184,7 @@ func readRelease(dir, name, version string) (releaseSource, error) {
 		}
 		platforms[artifact.Platform] = true
 	}
-	return releaseSource{releaseID: release.releaseID, JSON: data, Identity: identity, Artifacts: release.Artifacts}, nil
+	return releaseSource{releaseID: release.releaseID, JSON: data, Manifest: manifest, Identity: identity, Artifacts: release.Artifacts}, nil
 }
 
 func validArtifactURL(rawURL, name, version string) bool {

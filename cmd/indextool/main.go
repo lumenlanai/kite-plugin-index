@@ -16,14 +16,14 @@ func main() {
 }
 
 func run(args []string) error {
-	const usage = "usage: indextool verify | build (--first | --prev PATH --prev-sig PATH) | check-reserved --prev PATH --next PATH | check-immutable --prev PATH | check-icons (--first | --prev PATH | --added) | sign"
+	const usage = "usage: indextool verify | build (--first | --prev PATH --prev-sig PATH) | check-reserved --prev PATH --next PATH | check-immutable --prev PATH | check-icons (--first | --prev PATH | --added) | stage (--first | --prev PATH) --out DIR | sign --out DIR"
 	if len(args) == 0 {
 		return errors.New(usage)
 	}
 
 	flags := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	var first, added bool
-	var prev, prevSig, next string
+	var prev, prevSig, next, out string
 	switch args[0] {
 	case "build":
 		flags.BoolVar(&first, "first", false, "build the first directory")
@@ -38,7 +38,13 @@ func run(args []string) error {
 		flags.BoolVar(&first, "first", false, "check all releases")
 		flags.StringVar(&prev, "prev", "", "previous directory")
 		flags.BoolVar(&added, "added", false, "read added name/version pairs from stdin")
-	case "verify", "sign":
+	case "stage":
+		flags.BoolVar(&first, "first", false, "stage all releases")
+		flags.StringVar(&prev, "prev", "", "previous directory")
+		flags.StringVar(&out, "out", "", "staging directory")
+	case "sign":
+		flags.StringVar(&out, "out", "", "staging directory")
+	case "verify":
 	default:
 		return errors.New(usage)
 	}
@@ -102,8 +108,16 @@ func run(args []string) error {
 			releases = filtered
 		}
 		return newPackageFetcher("https://github.com").checkIcons(releases)
+	case "stage":
+		if out == "" || first == (prev != "") {
+			return errors.New(usage)
+		}
+		return newPackageFetcher("https://github.com").stage(".", prev, out)
 	case "sign":
-		return signIndex(".")
+		if out == "" {
+			return errors.New(usage)
+		}
+		return signIndex(".", out)
 	}
 	return errors.New(usage)
 }
