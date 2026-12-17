@@ -15,7 +15,7 @@ import (
 
 func TestBuildKeepsPreviousReserved(t *testing.T) {
 	root, key := fixture(t)
-	addRelease(t, root, key)
+	addRelease(t, root)
 	previous := filepath.Join(root, "previous.json")
 	writeFixture(t, previous, []byte(`{"reserved":[{"name":"vellum","toolPrefix":"vellum"}]}`))
 	signFixture(t, previous, key, "fixture")
@@ -42,19 +42,29 @@ func TestCheckReservedRejectsRemoval(t *testing.T) {
 
 func TestVerifyRejectsUnknownKeyID(t *testing.T) {
 	root, key := fixture(t)
-	dir := addRelease(t, root, key)
-	path := filepath.Join(dir, "release.json")
+	dir := addRelease(t, root)
+	path := filepath.Join(root, "previous.json")
+	writeFixture(t, path, []byte(`{"generatedAt":"2026-01-01T00:00:00Z","reserved":[]}`))
 	signFixture(t, path, key, "unknown")
 	// Trying every key would accept the bytes signed with the fixture key.
-	_, _, err := loadSources(root)
+	_, err := buildIndex(root, path, path+".sig")
 	if err == nil || !strings.Contains(err.Error(), `unknown keyId "unknown"`) {
-		t.Fatalf("verify error = %v, want unknown keyId", err)
+		t.Fatalf("build --prev error = %v, want unknown keyId", err)
+	}
+	nested := filepath.Join(dir, "nested")
+	if err := os.Mkdir(nested, 0755); err != nil {
+		t.Fatal(err)
+	}
+	writeFixture(t, filepath.Join(nested, "old.sig"), []byte("unexpected signature"))
+	_, _, err = loadSources(root)
+	if err == nil || !strings.Contains(err.Error(), "签名只在发版时生成") {
+		t.Fatalf("verify error = %v, want rejection of a source signature", err)
 	}
 }
 
 func TestVerifyRejectsChangedManifest(t *testing.T) {
-	root, key := fixture(t)
-	dir := addRelease(t, root, key)
+	root, _ := fixture(t)
+	dir := addRelease(t, root)
 	path := filepath.Join(dir, "plugin.json")
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -87,7 +97,7 @@ func fixture(t *testing.T) (string, ed25519.PrivateKey) {
 	return root, private
 }
 
-func addRelease(t *testing.T, root string, key ed25519.PrivateKey) string {
+func addRelease(t *testing.T, root string) string {
 	t.Helper()
 	dir := filepath.Join(root, "releases", "quill", "1.0.0")
 	if err := os.MkdirAll(dir, 0755); err != nil {
@@ -100,7 +110,6 @@ func addRelease(t *testing.T, root string, key ed25519.PrivateKey) string {
 		"url":"https://plugins.lumenlan.com/v1/packages/quill/1.0.0/quill.zip","sha256":"%064x"}]}`, sha256.Sum256(manifest), 1)
 	path := filepath.Join(dir, "release.json")
 	writeFixture(t, path, []byte(release))
-	signFixture(t, path, key, "fixture")
 	return dir
 }
 

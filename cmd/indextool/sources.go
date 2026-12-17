@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -45,6 +46,17 @@ type builtinSource struct {
 
 func loadSources(root string) ([]releaseSource, []builtinSource, error) {
 	releaseDir := filepath.Join(root, "releases")
+	if err := filepath.WalkDir(releaseDir, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".sig") {
+			return fmt.Errorf("%s: signatures are generated only at publication (签名只在发版时生成)", path)
+		}
+		return nil
+	}); err != nil {
+		return nil, nil, err
+	}
 	names, err := sourceDirs(releaseDir)
 	if err != nil {
 		return nil, nil, err
@@ -63,7 +75,7 @@ func loadSources(root string) ([]releaseSource, []builtinSource, error) {
 				return nil, nil, fmt.Errorf("invalid release version %s/%s", name, version)
 			}
 			dir := filepath.Join(releaseDir, name, version)
-			release, err := readRelease(root, dir, name, version)
+			release, err := readRelease(dir, name, version)
 			if err != nil {
 				return nil, nil, fmt.Errorf("%s: %w", dir, err)
 			}
@@ -106,9 +118,9 @@ func sourceDirs(path string) ([]string, error) {
 	return dirs, nil
 }
 
-func readRelease(root, dir, name, version string) (releaseSource, error) {
+func readRelease(dir, name, version string) (releaseSource, error) {
 	releasePath := filepath.Join(dir, "release.json")
-	data, err := readSigned(root, releasePath, releasePath+".sig")
+	data, err := os.ReadFile(releasePath)
 	if err != nil {
 		return releaseSource{}, err
 	}
