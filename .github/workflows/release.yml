@@ -35,25 +35,59 @@ jobs:
           : "${PLUGIN_INDEX_URL:?Configure PLUGIN_INDEX_URL in plugin-release}"
           previous="$RUNNER_TEMP/previous-index.json"
           fetch() {
-            curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
-              --max-time 30 --retry 2 --output "$2" "$1"
+            curl --silent --show-error --location --proto '=https' --proto-redir '=https' \
+              --max-time 30 --retry 2 --output "$2" --write-out '%{http_code}' "$1"
           }
-          if fetch "$PLUGIN_INDEX_URL" "$previous" && fetch "$PLUGIN_INDEX_URL.sig" "$previous.sig"; then
-            go run ./cmd/indextool build --prev "$previous" --prev-sig "$previous.sig"
-            echo 'has_previous=true' >> "$GITHUB_OUTPUT"
-          else
-            python3 .github/scripts/check-first-release.py
-            go run ./cmd/indextool build --first
-            echo 'has_previous=false' >> "$GITHUB_OUTPUT"
-          fi
+          status="$(fetch "$PLUGIN_INDEX_URL" "$previous")"
+          case "$status" in
+            200)
+              status="$(fetch "$PLUGIN_INDEX_URL.sig" "$previous.sig")"
+              if [[ "$status" != 200 ]]; then
+                echo "Previous directory signature returned HTTP $status" >&2
+                exit 1
+              fi
+              go run ./cmd/indextool build --prev "$previous" --prev-sig "$previous.sig"
+              echo 'has_previous=true' >> "$GITHUB_OUTPUT"
+              ;;
+            404)
+              python3 .github/scripts/check-first-release.py
+              go run ./cmd/indextool build --first
+              echo 'has_previous=false' >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "Previous directory returned HTTP $status" >&2
+              exit 1
+              ;;
+          esac
       - name: Check that every reserved pair remains
         if: steps.directory.outputs.has_previous == 'true'
         run: go run ./cmd/indextool check-reserved --prev "$RUNNER_TEMP/previous-index.json" --next index.json
+      - name: Check that published releases are unchanged
+        if: steps.directory.outputs.has_previous == 'true'
+        run: go run ./cmd/indextool check-immutable --prev "$RUNNER_TEMP/previous-index.json"
+      - name: Check icons in added releases
+        env:
+          HAS_PREVIOUS: ${{ steps.directory.outputs.has_previous }}
+        run: |
+          if [ "$HAS_PREVIOUS" = true ]; then
+            go run ./cmd/indextool check-icons --prev "$RUNNER_TEMP/previous-index.json"
+          else
+            go run ./cmd/indextool check-icons --first
+          fi
+      - name: Stage added releases
+        env:
+          HAS_PREVIOUS: ${{ steps.directory.outputs.has_previous }}
+        run: |
+          if [ "$HAS_PREVIOUS" = true ]; then
+            go run ./cmd/indextool stage --prev "$RUNNER_TEMP/previous-index.json" --out "$RUNNER_TEMP/plugin-stage"
+          else
+            go run ./cmd/indextool stage --first --out "$RUNNER_TEMP/plugin-stage"
+          fi
       - name: Sign the directory
         env:
           PLUGIN_SIGNING_KEY: ${{ secrets.PLUGIN_SIGNING_KEY }}
           PLUGIN_SIGNING_KEY_ID: ${{ vars.PLUGIN_SIGNING_KEY_ID }}
-        run: go run ./cmd/indextool sign
+        run: go run ./cmd/indextool sign --out "$RUNNER_TEMP/plugin-stage"
       - name: Install the Alibaba Cloud OSS client
         run: python3 -m pip install --target "$RUNNER_TEMP/oss-sdk" 'oss2==2.19.1'
       - name: Upload the signed directory to OSS
@@ -64,4 +98,4 @@ jobs:
           PLUGIN_OSS_ACCESS_KEY_SECRET: ${{ secrets.PLUGIN_OSS_ACCESS_KEY_SECRET }}
           PLUGIN_INDEX_URL: ${{ vars.PLUGIN_INDEX_URL }}
           HAS_PREVIOUS: ${{ steps.directory.outputs.has_previous }}
-        run: PYTHONPATH="$RUNNER_TEMP/oss-sdk" python3 .github/scripts/upload-directory.py
+        run: PYTHONPATH="$RUNNER_TEMP/oss-sdk" python3 .github/scripts/upload-directory.py "$RUNNER_TEMP/plugin-stage"

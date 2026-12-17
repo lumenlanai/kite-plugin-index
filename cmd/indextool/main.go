@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"time"
 )
 
 func main() {
@@ -15,14 +16,14 @@ func main() {
 }
 
 func run(args []string) error {
-	const usage = "usage: indextool verify | build (--first | --prev PATH --prev-sig PATH) | check-reserved --prev PATH --next PATH | sign"
+	const usage = "usage: indextool verify | build (--first | --prev PATH --prev-sig PATH) | check-reserved --prev PATH --next PATH | check-immutable --prev PATH | check-icons (--first | --prev PATH | --added) | stage (--first | --prev PATH) --out DIR | sign --out DIR"
 	if len(args) == 0 {
 		return errors.New(usage)
 	}
 
 	flags := flag.NewFlagSet(args[0], flag.ContinueOnError)
-	var first bool
-	var prev, prevSig, next string
+	var first, added bool
+	var prev, prevSig, next, out string
 	switch args[0] {
 	case "build":
 		flags.BoolVar(&first, "first", false, "build the first directory")
@@ -31,7 +32,19 @@ func run(args []string) error {
 	case "check-reserved":
 		flags.StringVar(&prev, "prev", "", "previous directory")
 		flags.StringVar(&next, "next", "", "new directory")
-	case "verify", "sign":
+	case "check-immutable":
+		flags.StringVar(&prev, "prev", "", "previous directory")
+	case "check-icons":
+		flags.BoolVar(&first, "first", false, "check all releases")
+		flags.StringVar(&prev, "prev", "", "previous directory")
+		flags.BoolVar(&added, "added", false, "read added name/version pairs from stdin")
+	case "stage":
+		flags.BoolVar(&first, "first", false, "stage all releases")
+		flags.StringVar(&prev, "prev", "", "previous directory")
+		flags.StringVar(&out, "out", "", "staging directory")
+	case "sign":
+		flags.StringVar(&out, "out", "", "staging directory")
+	case "verify":
 	default:
 		return errors.New(usage)
 	}
@@ -50,7 +63,7 @@ func run(args []string) error {
 		if (first && (prev != "" || prevSig != "")) || (!first && (prev == "" || prevSig == "")) {
 			return errors.New(usage)
 		}
-		index, err := buildIndex(".", prev, prevSig)
+		index, err := buildIndex(".", prev, prevSig, time.Now())
 		if err != nil {
 			return err
 		}
@@ -68,8 +81,43 @@ func run(args []string) error {
 			return err
 		}
 		return checkReserved(previous, current)
+	case "check-immutable":
+		if prev == "" {
+			return errors.New(usage)
+		}
+		return checkImmutable(".", prev)
+	case "check-icons":
+		if (first && prev != "") || (added && (first || prev != "")) || (!first && !added && prev == "") {
+			return errors.New(usage)
+		}
+		releases, err := addedReleases(".", prev)
+		if err != nil {
+			return err
+		}
+		if added {
+			selected, err := readAdded(os.Stdin)
+			if err != nil {
+				return err
+			}
+			filtered := releases[:0]
+			for _, release := range releases {
+				if selected[release.releaseID] {
+					filtered = append(filtered, release)
+				}
+			}
+			releases = filtered
+		}
+		return newPackageFetcher("https://github.com").checkIcons(releases)
+	case "stage":
+		if out == "" || first == (prev != "") {
+			return errors.New(usage)
+		}
+		return newPackageFetcher("https://github.com").stage(".", prev, out)
 	case "sign":
-		return signIndex(".")
+		if out == "" {
+			return errors.New(usage)
+		}
+		return signIndex(".", out)
 	}
 	return errors.New(usage)
 }

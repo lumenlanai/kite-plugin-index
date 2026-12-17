@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -26,7 +27,8 @@ type revocation struct {
 	Reason   json.RawMessage `json:"reason"`
 }
 
-func buildIndex(root, prev, prevSig string) (directory, error) {
+func buildIndex(root, prev, prevSig string, now time.Time) (directory, error) {
+	generatedAt := now.UTC().Truncate(time.Millisecond)
 	var previous []reservedName
 	if prev != "" {
 		data, err := readSigned(root, prev, prevSig)
@@ -36,6 +38,16 @@ func buildIndex(root, prev, prevSig string) (directory, error) {
 		previous, err = decodeReserved(data)
 		if err != nil {
 			return directory{}, fmt.Errorf("previous directory: %w", err)
+		}
+		var clock struct {
+			GeneratedAt time.Time `json:"generatedAt"`
+		}
+		if err := json.Unmarshal(data, &clock); err != nil {
+			return directory{}, fmt.Errorf("previous directory generatedAt: %w", err)
+		}
+		if clock.GeneratedAt.IsZero() || !generatedAt.After(clock.GeneratedAt) {
+			return directory{}, fmt.Errorf("generatedAt %s must be later than previous generatedAt %s",
+				generatedAt.Format(time.RFC3339Nano), clock.GeneratedAt.Format(time.RFC3339Nano))
 		}
 	}
 	releases, builtins, err := loadSources(root)
@@ -51,7 +63,7 @@ func buildIndex(root, prev, prevSig string) (directory, error) {
 	}
 
 	index := directory{
-		GeneratedAt: time.Now().UTC(),
+		GeneratedAt: generatedAt,
 		Plugins:     make([]json.RawMessage, 0, len(releases)),
 		Builtin:     make([]builtinEntry, 0, len(builtins)),
 		Revoked:     revoked,
@@ -75,6 +87,89 @@ func buildIndex(root, prev, prevSig string) (directory, error) {
 		return directory{}, err
 	}
 	return index, nil
+}
+
+func checkImmutable(root, prev string) error {
+	published, err := readPublished(prev)
+	if err != nil {
+		return err
+	}
+	releases, _, err := loadSources(root)
+	if err != nil {
+		return err
+	}
+	var changes []string
+	for _, release := range releases {
+		previous := published[release.releaseID]
+		if previous == nil {
+			continue
+		}
+		before, err := releaseFields(previous)
+		if err != nil {
+			return fmt.Errorf("%s in previous directory: %w", release.releaseID, err)
+		}
+		after, err := releaseFields(release.JSON)
+		if err != nil {
+			return fmt.Errorf("%s in releases/: %w", release.releaseID, err)
+		}
+		var fields []string
+		changedFields(&fields, "", before, after)
+		if len(fields) != 0 {
+			slices.Sort(fields)
+			changes = append(changes, fmt.Sprintf("%s: %s", release.releaseID, strings.Join(fields, ", ")))
+		}
+	}
+	if len(changes) != 0 {
+		return fmt.Errorf("published releases are immutable: %s", strings.Join(changes, "; "))
+	}
+	return nil
+}
+
+func releaseFields(raw json.RawMessage) (map[string]any, error) {
+	decoder := json.NewDecoder(strings.NewReader(string(raw)))
+	decoder.UseNumber()
+	var fields map[string]any
+	err := decoder.Decode(&fields)
+	return fields, err
+}
+
+func changedFields(fields *[]string, prefix string, before, after any) {
+	switch old := before.(type) {
+	case map[string]any:
+		if next, ok := after.(map[string]any); ok {
+			for name, value := range old {
+				field := name
+				if prefix != "" {
+					field = prefix + "." + name
+				}
+				if other, present := next[name]; present {
+					changedFields(fields, field, value, other)
+				} else {
+					*fields = append(*fields, field)
+				}
+			}
+			for name := range next {
+				if _, present := old[name]; !present {
+					field := name
+					if prefix != "" {
+						field = prefix + "." + name
+					}
+					*fields = append(*fields, field)
+				}
+			}
+			return
+		}
+	case []any:
+		if next, ok := after.([]any); ok && len(old) == len(next) {
+			for i, value := range old {
+				changedFields(fields, fmt.Sprintf("%s[%d]", prefix, i), value, next[i])
+			}
+			return
+		}
+	}
+	if !reflect.DeepEqual(before, after) {
+		*fields = append(*fields, prefix)
+	}
 }
 
 func compareReserved(a, b reservedName) int {

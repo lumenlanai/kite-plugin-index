@@ -21,6 +21,24 @@ jobs:
           cache: false
       - name: Verify directory sources
         run: go run ./cmd/indextool verify
+      - name: Check icons in added releases
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          added="$RUNNER_TEMP/added-release-files"
+          git diff -z --name-only --diff-filter=A --no-renames "$PR_BASE"...HEAD -- releases/ > "$added"
+          {
+            while IFS= read -r -d '' file; do
+              if [[ "$file" =~ ^releases/([^/]+)/([^/]+)/ ]]; then
+                release="${BASH_REMATCH[1]}/${BASH_REMATCH[2]}"
+                if ! git cat-file -e "$PR_BASE:releases/$release" 2>/dev/null; then
+                  printf '%s\n' "$release"
+                fi
+              fi
+            done < "$added"
+          } | go run ./cmd/indextool check-icons --added
       - name: Test directory tooling
         run: go test ./...
       - name: Scan the checkout and Git history

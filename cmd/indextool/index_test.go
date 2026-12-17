@@ -5,23 +5,33 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestBuildKeepsPreviousReserved(t *testing.T) {
 	root, key := fixture(t)
-	addRelease(t, root, key)
+	addRelease(t, root, "1.0.0")
 	previous := filepath.Join(root, "previous.json")
-	writeFixture(t, previous, []byte(`{"reserved":[{"name":"vellum","toolPrefix":"vellum"}]}`))
+	writeFixture(t, previous, []byte(`{"generatedAt":"2026-01-01T00:00:00Z","reserved":[{"name":"vellum","toolPrefix":"vellum"}]}`))
 	signFixture(t, previous, key, "fixture")
-	index, err := buildIndex(root, previous, previous+".sig")
+	publishedAt := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
+	_, err := buildIndex(root, previous, previous+".sig", publishedAt)
+	if err == nil || !strings.Contains(err.Error(), "generatedAt 2026-01-01T00:00:00Z must be later than previous generatedAt 2026-01-01T00:00:00Z") {
+		t.Fatalf("build with equal timestamps: got %v, want rollback error with both times", err)
+	}
+	index, err := buildIndex(root, previous, previous+".sig", publishedAt.Add(time.Second))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if got := index.GeneratedAt.Format(time.RFC3339); got != "2026-01-01T00:00:01Z" {
+		t.Fatalf("generatedAt = %s, want 2026-01-01T00:00:01Z", got)
 	}
 
 	// Removing the union with the previous directory loses vellum.
@@ -42,19 +52,29 @@ func TestCheckReservedRejectsRemoval(t *testing.T) {
 
 func TestVerifyRejectsUnknownKeyID(t *testing.T) {
 	root, key := fixture(t)
-	dir := addRelease(t, root, key)
-	path := filepath.Join(dir, "release.json")
+	dir := addRelease(t, root, "1.0.0")
+	path := filepath.Join(root, "previous.json")
+	writeFixture(t, path, []byte(`{"generatedAt":"2026-01-01T00:00:00Z","reserved":[]}`))
 	signFixture(t, path, key, "unknown")
 	// Trying every key would accept the bytes signed with the fixture key.
-	_, _, err := loadSources(root)
+	_, err := buildIndex(root, path, path+".sig", time.Now())
 	if err == nil || !strings.Contains(err.Error(), `unknown keyId "unknown"`) {
-		t.Fatalf("verify error = %v, want unknown keyId", err)
+		t.Fatalf("build --prev error = %v, want unknown keyId", err)
+	}
+	nested := filepath.Join(dir, "nested")
+	if err := os.Mkdir(nested, 0755); err != nil {
+		t.Fatal(err)
+	}
+	writeFixture(t, filepath.Join(nested, "old.sig"), []byte("unexpected signature"))
+	_, _, err = loadSources(root)
+	if err == nil || !strings.Contains(err.Error(), "签名只在发版时生成") {
+		t.Fatalf("verify error = %v, want rejection of a source signature", err)
 	}
 }
 
 func TestVerifyRejectsChangedManifest(t *testing.T) {
-	root, key := fixture(t)
-	dir := addRelease(t, root, key)
+	root, _ := fixture(t)
+	dir := addRelease(t, root, "1.0.0")
 	path := filepath.Join(dir, "plugin.json")
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -87,20 +107,28 @@ func fixture(t *testing.T) (string, ed25519.PrivateKey) {
 	return root, private
 }
 
-func addRelease(t *testing.T, root string, key ed25519.PrivateKey) string {
+func addRelease(t *testing.T, root, version string, artifacts ...artifact) string {
 	t.Helper()
-	dir := filepath.Join(root, "releases", "quill", "1.0.0")
+	dir := filepath.Join(root, "releases", "quill", version)
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		t.Fatal(err)
 	}
-	manifest := []byte(`{"name":"quill","version":"1.0.0","extensions":{"com.lumenlan.kite":{"toolPrefix":"quill"}}}`)
+	manifest := fmt.Appendf(nil, `{"name":"quill","version":%q,"extensions":{"com.lumenlan.kite":{"toolPrefix":"quill"}}}`, version)
 	writeFixture(t, filepath.Join(dir, "plugin.json"), manifest)
-	release := fmt.Sprintf(`{"name":"quill","version":"1.0.0","protocol":"1.0","source":"official",
-		"manifestSha256":"%x","artifacts":[{"platform":"linux-amd64",
-		"url":"https://plugins.lumenlan.com/v1/packages/quill/1.0.0/quill.zip","sha256":"%064x"}]}`, sha256.Sum256(manifest), 1)
-	path := filepath.Join(dir, "release.json")
-	writeFixture(t, path, []byte(release))
-	signFixture(t, path, key, "fixture")
+	if len(artifacts) == 0 {
+		artifacts = []artifact{{
+			Platform: "linux-amd64",
+			URL:      "https://plugins.lumenlan.com/v1/packages/quill/" + version + "/quill.zip",
+			SHA256:   fmt.Sprintf("%064x", 1),
+		}}
+	}
+	data, err := json.Marshal(artifacts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	release := fmt.Appendf(nil, `{"name":"quill","version":%q,"protocol":"1.0","source":"official",
+		"manifestSha256":"%x","artifacts":%s}`, version, sha256.Sum256(manifest), data)
+	writeFixture(t, filepath.Join(dir, "release.json"), release)
 	return dir
 }
 
