@@ -15,13 +15,13 @@ func main() {
 }
 
 func run(args []string) error {
-	const usage = "usage: indextool verify | build (--first | --prev PATH --prev-sig PATH) | check-reserved --prev PATH --next PATH | sign"
+	const usage = "usage: indextool verify | build (--first | --prev PATH --prev-sig PATH) | check-reserved --prev PATH --next PATH | check-icons (--first | --prev PATH | --added) | sign"
 	if len(args) == 0 {
 		return errors.New(usage)
 	}
 
 	flags := flag.NewFlagSet(args[0], flag.ContinueOnError)
-	var first bool
+	var first, added bool
 	var prev, prevSig, next string
 	switch args[0] {
 	case "build":
@@ -31,6 +31,10 @@ func run(args []string) error {
 	case "check-reserved":
 		flags.StringVar(&prev, "prev", "", "previous directory")
 		flags.StringVar(&next, "next", "", "new directory")
+	case "check-icons":
+		flags.BoolVar(&first, "first", false, "check all releases")
+		flags.StringVar(&prev, "prev", "", "previous directory")
+		flags.BoolVar(&added, "added", false, "read added name/version pairs from stdin")
 	case "verify", "sign":
 	default:
 		return errors.New(usage)
@@ -68,6 +72,28 @@ func run(args []string) error {
 			return err
 		}
 		return checkReserved(previous, current)
+	case "check-icons":
+		if (first && prev != "") || (added && (first || prev != "")) || (!first && !added && prev == "") {
+			return errors.New(usage)
+		}
+		releases, err := addedReleases(".", prev)
+		if err != nil {
+			return err
+		}
+		if added {
+			selected, err := readAdded(os.Stdin)
+			if err != nil {
+				return err
+			}
+			filtered := releases[:0]
+			for _, release := range releases {
+				if selected[release.releaseID] {
+					filtered = append(filtered, release)
+				}
+			}
+			releases = filtered
+		}
+		return newPackageFetcher("https://github.com").checkIcons(releases)
 	case "sign":
 		return signIndex(".")
 	}

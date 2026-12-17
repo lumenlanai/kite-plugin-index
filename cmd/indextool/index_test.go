@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -15,7 +16,7 @@ import (
 
 func TestBuildKeepsPreviousReserved(t *testing.T) {
 	root, key := fixture(t)
-	addRelease(t, root)
+	addRelease(t, root, "1.0.0")
 	previous := filepath.Join(root, "previous.json")
 	writeFixture(t, previous, []byte(`{"reserved":[{"name":"vellum","toolPrefix":"vellum"}]}`))
 	signFixture(t, previous, key, "fixture")
@@ -42,7 +43,7 @@ func TestCheckReservedRejectsRemoval(t *testing.T) {
 
 func TestVerifyRejectsUnknownKeyID(t *testing.T) {
 	root, key := fixture(t)
-	dir := addRelease(t, root)
+	dir := addRelease(t, root, "1.0.0")
 	path := filepath.Join(root, "previous.json")
 	writeFixture(t, path, []byte(`{"generatedAt":"2026-01-01T00:00:00Z","reserved":[]}`))
 	signFixture(t, path, key, "unknown")
@@ -64,7 +65,7 @@ func TestVerifyRejectsUnknownKeyID(t *testing.T) {
 
 func TestVerifyRejectsChangedManifest(t *testing.T) {
 	root, _ := fixture(t)
-	dir := addRelease(t, root)
+	dir := addRelease(t, root, "1.0.0")
 	path := filepath.Join(dir, "plugin.json")
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -97,19 +98,28 @@ func fixture(t *testing.T) (string, ed25519.PrivateKey) {
 	return root, private
 }
 
-func addRelease(t *testing.T, root string) string {
+func addRelease(t *testing.T, root, version string, artifacts ...artifact) string {
 	t.Helper()
-	dir := filepath.Join(root, "releases", "quill", "1.0.0")
+	dir := filepath.Join(root, "releases", "quill", version)
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		t.Fatal(err)
 	}
-	manifest := []byte(`{"name":"quill","version":"1.0.0","extensions":{"com.lumenlan.kite":{"toolPrefix":"quill"}}}`)
+	manifest := fmt.Appendf(nil, `{"name":"quill","version":%q,"extensions":{"com.lumenlan.kite":{"toolPrefix":"quill"}}}`, version)
 	writeFixture(t, filepath.Join(dir, "plugin.json"), manifest)
-	release := fmt.Sprintf(`{"name":"quill","version":"1.0.0","protocol":"1.0","source":"official",
-		"manifestSha256":"%x","artifacts":[{"platform":"linux-amd64",
-		"url":"https://plugins.lumenlan.com/v1/packages/quill/1.0.0/quill.zip","sha256":"%064x"}]}`, sha256.Sum256(manifest), 1)
-	path := filepath.Join(dir, "release.json")
-	writeFixture(t, path, []byte(release))
+	if len(artifacts) == 0 {
+		artifacts = []artifact{{
+			Platform: "linux-amd64",
+			URL:      "https://plugins.lumenlan.com/v1/packages/quill/" + version + "/quill.zip",
+			SHA256:   fmt.Sprintf("%064x", 1),
+		}}
+	}
+	data, err := json.Marshal(artifacts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	release := fmt.Appendf(nil, `{"name":"quill","version":%q,"protocol":"1.0","source":"official",
+		"manifestSha256":"%x","artifacts":%s}`, version, sha256.Sum256(manifest), data)
+	writeFixture(t, filepath.Join(dir, "release.json"), release)
 	return dir
 }
 

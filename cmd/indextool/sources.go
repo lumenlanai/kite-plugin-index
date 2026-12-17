@@ -30,8 +30,25 @@ func (p reservedName) valid() bool {
 }
 
 type releaseSource struct {
-	JSON     json.RawMessage
-	Identity reservedName
+	releaseID
+	JSON      json.RawMessage
+	Identity  reservedName
+	Artifacts []artifact
+}
+
+type releaseID struct {
+	Name    string `json:"name"`
+	Version string `json:"version"`
+}
+
+func (r releaseID) String() string {
+	return r.Name + "/" + r.Version
+}
+
+type artifact struct {
+	Platform string `json:"platform"`
+	URL      string `json:"url"`
+	SHA256   string `json:"sha256"`
 }
 
 type builtinEntry struct {
@@ -125,16 +142,11 @@ func readRelease(dir, name, version string) (releaseSource, error) {
 		return releaseSource{}, err
 	}
 	var release struct {
-		Name           string `json:"name"`
-		Version        string `json:"version"`
-		Protocol       string `json:"protocol"`
-		Source         string `json:"source"`
-		ManifestSHA256 string `json:"manifestSha256"`
-		Artifacts      []struct {
-			Platform string `json:"platform"`
-			URL      string `json:"url"`
-			SHA256   string `json:"sha256"`
-		} `json:"artifacts"`
+		releaseID
+		Protocol       string     `json:"protocol"`
+		Source         string     `json:"source"`
+		ManifestSHA256 string     `json:"manifestSha256"`
+		Artifacts      []artifact `json:"artifacts"`
 	}
 	if err := json.Unmarshal(data, &release); err != nil {
 		return releaseSource{}, fmt.Errorf("decode release.json: %w", err)
@@ -171,7 +183,7 @@ func readRelease(dir, name, version string) (releaseSource, error) {
 		}
 		platforms[artifact.Platform] = true
 	}
-	return releaseSource{JSON: data, Identity: identity}, nil
+	return releaseSource{releaseID: release.releaseID, JSON: data, Identity: identity, Artifacts: release.Artifacts}, nil
 }
 
 func validArtifactURL(rawURL, name, version string) bool {
