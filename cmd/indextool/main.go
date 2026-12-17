@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"time"
 )
 
 func main() {
@@ -15,7 +16,7 @@ func main() {
 }
 
 func run(args []string) error {
-	const usage = "usage: indextool verify | build (--first | --prev PATH --prev-sig PATH) | check-reserved --prev PATH --next PATH | check-icons (--first | --prev PATH | --added) | sign"
+	const usage = "usage: indextool verify | build (--first | --prev PATH --prev-sig PATH) | check-reserved --prev PATH --next PATH | check-immutable --prev PATH | check-icons (--first | --prev PATH | --added) | sign"
 	if len(args) == 0 {
 		return errors.New(usage)
 	}
@@ -31,6 +32,8 @@ func run(args []string) error {
 	case "check-reserved":
 		flags.StringVar(&prev, "prev", "", "previous directory")
 		flags.StringVar(&next, "next", "", "new directory")
+	case "check-immutable":
+		flags.StringVar(&prev, "prev", "", "previous directory")
 	case "check-icons":
 		flags.BoolVar(&first, "first", false, "check all releases")
 		flags.StringVar(&prev, "prev", "", "previous directory")
@@ -54,7 +57,7 @@ func run(args []string) error {
 		if (first && (prev != "" || prevSig != "")) || (!first && (prev == "" || prevSig == "")) {
 			return errors.New(usage)
 		}
-		index, err := buildIndex(".", prev, prevSig)
+		index, err := buildIndex(".", prev, prevSig, time.Now())
 		if err != nil {
 			return err
 		}
@@ -72,6 +75,11 @@ func run(args []string) error {
 			return err
 		}
 		return checkReserved(previous, current)
+	case "check-immutable":
+		if prev == "" {
+			return errors.New(usage)
+		}
+		return checkImmutable(".", prev)
 	case "check-icons":
 		if (first && prev != "") || (added && (first || prev != "")) || (!first && !added && prev == "") {
 			return errors.New(usage)

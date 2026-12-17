@@ -12,17 +12,26 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestBuildKeepsPreviousReserved(t *testing.T) {
 	root, key := fixture(t)
 	addRelease(t, root, "1.0.0")
 	previous := filepath.Join(root, "previous.json")
-	writeFixture(t, previous, []byte(`{"reserved":[{"name":"vellum","toolPrefix":"vellum"}]}`))
+	writeFixture(t, previous, []byte(`{"generatedAt":"2026-01-01T00:00:00Z","reserved":[{"name":"vellum","toolPrefix":"vellum"}]}`))
 	signFixture(t, previous, key, "fixture")
-	index, err := buildIndex(root, previous, previous+".sig")
+	publishedAt := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
+	_, err := buildIndex(root, previous, previous+".sig", publishedAt)
+	if err == nil || !strings.Contains(err.Error(), "generatedAt 2026-01-01T00:00:00Z must be later than previous generatedAt 2026-01-01T00:00:00Z") {
+		t.Fatalf("build with equal timestamps: got %v, want rollback error with both times", err)
+	}
+	index, err := buildIndex(root, previous, previous+".sig", publishedAt.Add(time.Second))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if got := index.GeneratedAt.Format(time.RFC3339); got != "2026-01-01T00:00:01Z" {
+		t.Fatalf("generatedAt = %s, want 2026-01-01T00:00:01Z", got)
 	}
 
 	// Removing the union with the previous directory loses vellum.
@@ -48,7 +57,7 @@ func TestVerifyRejectsUnknownKeyID(t *testing.T) {
 	writeFixture(t, path, []byte(`{"generatedAt":"2026-01-01T00:00:00Z","reserved":[]}`))
 	signFixture(t, path, key, "unknown")
 	// Trying every key would accept the bytes signed with the fixture key.
-	_, err := buildIndex(root, path, path+".sig")
+	_, err := buildIndex(root, path, path+".sig", time.Now())
 	if err == nil || !strings.Contains(err.Error(), `unknown keyId "unknown"`) {
 		t.Fatalf("build --prev error = %v, want unknown keyId", err)
 	}
