@@ -89,7 +89,9 @@ jobs:
           PLUGIN_SIGNING_KEY_ID: ${{ vars.PLUGIN_SIGNING_KEY_ID }}
         run: go run ./cmd/indextool sign --out "$RUNNER_TEMP/plugin-stage"
       - name: Install the Alibaba Cloud OSS client
-        run: python3 -m pip install --target "$RUNNER_TEMP/oss-sdk" 'oss2==2.19.1'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/oss-venv"
+          "$RUNNER_TEMP/oss-venv/bin/python" -m pip install 'oss2==2.19.1'
       - name: Upload the signed directory to OSS
         env:
           PLUGIN_OSS_ENDPOINT: ${{ vars.PLUGIN_OSS_ENDPOINT }}
@@ -98,4 +100,5 @@ jobs:
           PLUGIN_OSS_ACCESS_KEY_SECRET: ${{ secrets.PLUGIN_OSS_ACCESS_KEY_SECRET }}
           PLUGIN_INDEX_URL: ${{ vars.PLUGIN_INDEX_URL }}
           HAS_PREVIOUS: ${{ steps.directory.outputs.has_previous }}
-        run: PYTHONPATH="$RUNNER_TEMP/oss-sdk" python3 .github/scripts/upload-directory.py "$RUNNER_TEMP/plugin-stage"
+        run: |
+          "$RUNNER_TEMP/oss-venv/bin/python" .github/scripts/upload-directory.py "$RUNNER_TEMP/plugin-stage"
