@@ -100,4 +100,5 @@ jobs:
           PLUGIN_OSS_ACCESS_KEY_SECRET: ${{ secrets.PLUGIN_OSS_ACCESS_KEY_SECRET }}
           PLUGIN_INDEX_URL: ${{ vars.PLUGIN_INDEX_URL }}
           HAS_PREVIOUS: ${{ steps.directory.outputs.has_previous }}
-        run: "$RUNNER_TEMP/oss-venv/bin/python" .github/scripts/upload-directory.py "$RUNNER_TEMP/plugin-stage"
+        run: |
+          "$RUNNER_TEMP/oss-venv/bin/python" .github/scripts/upload-directory.py "$RUNNER_TEMP/plugin-stage"
