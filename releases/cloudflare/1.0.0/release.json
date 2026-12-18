@@ -1,0 +1,45 @@
+{
+  "name": "cloudflare",
+  "version": "1.0.0",
+  "protocol": "1.0",
+  "minCore": "v0.50.0",
+  "source": "official",
+  "manifestSha256": "a6b2eec98f47c03b74bc53f3d9063a01c230e0c526eac8f5ab650c28a32e6e40",
+  "artifacts": [
+    {
+      "platform": "any",
+      "url": "https://plugins.lumenlan.com/v1/packages/cloudflare/1.0.0/cloudflare-1.0.0-any.zip",
+      "sha256": "423f82f5f5897382c144f51e42d71f1e53ba883896893a55beff84c1e56645a9"
+    },
+    {
+      "platform": "darwin-amd64",
+      "url": "https://plugins.lumenlan.com/v1/packages/cloudflare/1.0.0/cloudflare-1.0.0-darwin-amd64.zip",
+      "sha256": "903d6021c5f82a8a8aa67b583a5f4c680e4c70c85a2c29bc3fe7f715ba2ecf16"
+    },
+    {
+      "platform": "darwin-arm64",
+      "url": "https://plugins.lumenlan.com/v1/packages/cloudflare/1.0.0/cloudflare-1.0.0-darwin-arm64.zip",
+      "sha256": "41298e99d24192401fd1324fffc445c955480b165d7acf616e953ca39f1cfec6"
+    },
+    {
+      "platform": "linux-amd64",
+      "url": "https://plugins.lumenlan.com/v1/packages/cloudflare/1.0.0/cloudflare-1.0.0-linux-amd64.zip",
+      "sha256": "fa3c32a21d1fcc65a7491606f558d2073dbe25577cca727f8d46916e6b82f8ff"
+    },
+    {
+      "platform": "linux-arm64",
+      "url": "https://plugins.lumenlan.com/v1/packages/cloudflare/1.0.0/cloudflare-1.0.0-linux-arm64.zip",
+      "sha256": "f89937721721192699d883b1022f024fca20be07537430f6678753916db751a9"
+    },
+    {
+      "platform": "windows-amd64",
+      "url": "https://plugins.lumenlan.com/v1/packages/cloudflare/1.0.0/cloudflare-1.0.0-windows-amd64.zip",
+      "sha256": "2b3d82688c0e9d67c7c995deea8f17eeab2bc036cc39ed6db6a7e0213a1fac04"
+    },
+    {
+      "platform": "windows-arm64",
+      "url": "https://plugins.lumenlan.com/v1/packages/cloudflare/1.0.0/cloudflare-1.0.0-windows-arm64.zip",
+      "sha256": "52c476c307d626f4e5d1dcaa707f7bef716fef858ed46cf6dfc39fc381d48ff5"
+    }
+  ]
+}
