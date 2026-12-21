@@ -37,8 +37,7 @@ func TestCheckIcons(t *testing.T) {
 	}{
 		{name: "both formats", packages: [][]byte{good, good}},
 		{name: "valid PNG with different bytes", packages: [][]byte{changed, changed}},
-		{name: "SVG only", packages: [][]byte{fixtureZIP(t, map[string][]byte{"assets/icon.svg": svg})},
-			wantError: "assets/icon.png is required"},
+		{name: "SVG only", packages: [][]byte{fixtureZIP(t, map[string][]byte{"assets/icon.svg": svg})}},
 		{name: "icons differ by one byte", packages: [][]byte{good, changed}, wantError: "icons differ across platforms"},
 		{name: "extra asset", packages: [][]byte{fixtureZIP(t, map[string][]byte{
 			"assets/icon.png": pngA, "assets/extra.txt": []byte("extra"),

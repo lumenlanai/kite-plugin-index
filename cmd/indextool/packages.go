@@ -230,8 +230,5 @@ func packageIcons(body []byte) (map[string][]byte, error) {
 			}
 		}
 	}
-	if len(icons) != 0 && icons["assets/icon.png"] == nil {
-		return nil, fmt.Errorf("assets/icon.png is required when the package has an icon")
-	}
 	return icons, nil
 }

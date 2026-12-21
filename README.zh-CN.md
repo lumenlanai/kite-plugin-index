@@ -28,7 +28,7 @@
 ## 校验与发布
 
 在仓库根目录运行 `go test ./...` 和 `go run ./cmd/indextool verify`。
-官方插件可以省略图标。带图标的插件须通过校验，目录才能发布。
+官方插件可以省略图标。图标可用 `assets/icon.svg` 或 `assets/icon.png`，带了的须通过校验，目录才能发布。
 
 对每个新增版本，`indextool check-packages` 把各平台安装包各下载一次。每个包里的 `plugin.json`
 必须与登记的逐字节一致，被读取的条目（清单、`mcp.json`、视图）在压缩包里不得出现两次。带 `app`
