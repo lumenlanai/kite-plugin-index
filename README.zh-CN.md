@@ -13,12 +13,26 @@
 | `revoked.json` | 由包含 `name`、`versions` 和 `reason` 的对象组成的数组。 |
 | `keys/<keyId>.json` | 按签名中的 `keyId` 选择的 Ed25519 公钥。见[公钥格式](keys/README.md)。 |
 
+这里有两类自带插件。配置类自带插件放在 `builtin/<name>/`：只有 `plugin.json`、Skill
+和公开 MCP 地址，没有安装包。自带的「运维」应用是核心发版时打出的、需要签名的包，
+所以按发布版本的方式登记：`releases/ops/<version>/` 里放它的 `release.json`
+（`"source": "builtin"`、`"origin": "core-release"` 和核心的 `coreTag`）与 `plugin.json`。
+只有 `ops` 可以取自核心的发布。发版工作流在 `plugin-release` 环境的变量
+`PLUGIN_CORE_RELEASE_TAG` 写了核心发布标签时，用 `indextool fetch-core --tag <标签>`
+生成这个条目：下载 `ops-release.json` 和安装包，核对安装包摘要与清单摘要，再与目录
+一起签名。这个变量要一直保留，否则之后发布的目录里就没有 `ops` 了。
+
 通过拉取请求提交可公开的插件资料。内部地址、凭据及私有 Skill 应存放在各自的私有系统中。
 
 ## 校验与发布
 
 在仓库根目录运行 `go test ./...` 和 `go run ./cmd/indextool verify`。
 官方插件可以省略图标。带图标的插件须通过校验，目录才能发布。
+
+带 `app` 段的应用多两项检查：对每个新增版本，`indextool check-apps` 下载各平台安装包，
+要求视图文件逐字节一致并通过契约测试的应用检查；自带应用还必须用云鸢应用界面样式库
+构建视图，即每个视图的根元素带 `data-kite-ui`。手动运行发版工作流是演练，会在签名和
+上传之前停下。
 
 插件仓发布 GitHub Release。本仓发版时将发布文件同步到源站并集中签名。
 在 GitHub Actions 中，插件签名私钥只存于本仓的 `plugin-release` 环境。

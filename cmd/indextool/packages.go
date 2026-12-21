@@ -45,13 +45,26 @@ func (a artifact) filename() (string, error) {
 	return path.Base(address.Path), nil
 }
 
-func (f packageFetcher) fetchPackage(name, version string, a artifact) ([]byte, error) {
+// packageAddress is where a release's package is published: its own plugin repository, or the
+// core repository release for the bundled package that comes from there.
+func (r releaseSource) packageAddress(baseURL, filename string) string {
+	if r.Origin == originCoreRelease {
+		return baseURL + "/" + coreRepository + "/releases/download/" + url.PathEscape(r.CoreTag) + "/" + url.PathEscape(filename)
+	}
+	return baseURL + "/lumenlanai/kite-plugin-" + url.PathEscape(r.Name) +
+		"/releases/download/v" + url.PathEscape(r.Version) + "/" + url.PathEscape(filename)
+}
+
+func (f packageFetcher) fetchPackage(release releaseSource, a artifact) ([]byte, error) {
 	filename, err := a.filename()
 	if err != nil {
 		return nil, err
 	}
-	address := f.baseURL + "/lumenlanai/kite-plugin-" + url.PathEscape(name) +
-		"/releases/download/v" + url.PathEscape(version) + "/" + url.PathEscape(filename)
+	return f.download(release.packageAddress(f.baseURL, filename), a.SHA256)
+}
+
+// download fetches an address with the package size limit and, when sha256 is not empty, checks its digest.
+func (f packageFetcher) download(address, sha string) ([]byte, error) {
 	response, err := f.client.Get(address)
 	if err != nil {
 		return nil, err
@@ -70,8 +83,8 @@ func (f packageFetcher) fetchPackage(name, version string, a artifact) ([]byte, 
 	if len(body) > maxPackageBytes {
 		return nil, fmt.Errorf("package exceeds 20 MiB")
 	}
-	if digest := sha256.Sum256(body); !strings.EqualFold(fmt.Sprintf("%x", digest), a.SHA256) {
-		return nil, fmt.Errorf("package sha256 does not match %s", a.SHA256)
+	if digest := sha256.Sum256(body); sha != "" && !strings.EqualFold(fmt.Sprintf("%x", digest), sha) {
+		return nil, fmt.Errorf("package sha256 does not match %s", sha)
 	}
 	return body, nil
 }
@@ -133,7 +146,7 @@ func (f packageFetcher) checkIcons(releases []releaseSource) error {
 	for _, release := range releases {
 		var reference map[string][]byte
 		for _, artifact := range release.Artifacts {
-			body, err := f.fetchPackage(release.Name, release.Version, artifact)
+			body, err := f.fetchPackage(release, artifact)
 			if err != nil {
 				return fmt.Errorf("%s (%s): %w", release.releaseID, artifact.Platform, err)
 			}

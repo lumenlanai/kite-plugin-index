@@ -14,6 +14,19 @@ third-party plugin, use its package address in Kite on your computer.
 | `revoked.json` | An array of entries with `name`, `versions`, and `reason`. |
 | `keys/<keyId>.json` | The Ed25519 public key selected by the signature's `keyId`. See [the key format](keys/README.md). |
 
+Two kinds of bundled plugins live here. Configuration plugins sit in
+`builtin/<name>/`: they ship `plugin.json`, Skills and public MCP endpoints, and
+have no package. The bundled `ops` app is a signed package built by the core
+release, so it is registered like a release instead: `releases/ops/<version>/`
+holds its `release.json` (`"source": "builtin"`, `"origin": "core-release"` and the
+core `coreTag`) and `plugin.json`. Only `ops` may come from a core release. The
+publication workflow creates this entry with `indextool fetch-core --tag <tag>`
+when the `PLUGIN_CORE_RELEASE_TAG` variable of the `plugin-release` environment
+names the core release tag. It downloads `ops-release.json` and the package,
+checks the package digest and the manifest digest, and signs the entry with the
+rest of the directory. Keep the variable set, because a directory published
+without it no longer lists `ops`.
+
 Submit public plugin material through a pull request. Keep internal addresses,
 credentials and private Skills out of these files.
 
@@ -22,6 +35,13 @@ credentials and private Skills out of these files.
 Run `go test ./...` and `go run ./cmd/indextool verify` from the repository root.
 Official plugins may omit icons. Any icons they include must pass validation
 for the directory to publish.
+
+Apps (plugins with an `app` section) get two more checks. For every added release,
+`indextool check-apps` downloads each platform package and requires byte-identical
+view files that pass the contract suite's app checks. A bundled app must also
+build its views with the Kite app UI library: the root element of each view
+carries `data-kite-ui`. A manual run of the publication workflow is a rehearsal
+that stops before signing and uploading.
 
 Plugin repositories publish GitHub Releases. The directory's release workflow
 syncs release files to the origin and signs them. This repository's
