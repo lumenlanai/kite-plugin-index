@@ -36,8 +36,9 @@ credentials and private Skills out of these files.
 ## Verification and publication
 
 Run `go test ./...` and `go run ./cmd/indextool verify` from the repository root.
-Official plugins may omit icons. Any icons they include must pass validation
-for the directory to publish.
+Official plugins may omit icons. A plugin may include `assets/icon.svg` or
+`assets/icon.png`, and any icons it includes must pass validation for the
+directory to publish.
 
 For every added release, `indextool check-packages` downloads each platform package once. Each
 package must carry the registered `plugin.json` byte for byte, and no entry that is read (the
