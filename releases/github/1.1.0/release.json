@@ -1,0 +1,45 @@
+{
+  "name": "github",
+  "version": "1.1.0",
+  "protocol": "1.1",
+  "minCore": "v0.51.0",
+  "source": "official",
+  "manifestSha256": "95204a75bdd9342fee024ce1351c1817657f830649747402f4029239a1816102",
+  "artifacts": [
+    {
+      "platform": "any",
+      "url": "https://plugins.lumenlan.com/v1/packages/github/1.1.0/github-1.1.0-any.zip",
+      "sha256": "744029712b6e8f4a26e1ef4a9efb520a6e6bd52bdd6be87a8b3304d63dd9c568"
+    },
+    {
+      "platform": "darwin-amd64",
+      "url": "https://plugins.lumenlan.com/v1/packages/github/1.1.0/github-1.1.0-darwin-amd64.zip",
+      "sha256": "a324ade1f6dcfe15b43247b899bcd50a9a43d45c8b9a5fcae0aea43b72eed197"
+    },
+    {
+      "platform": "darwin-arm64",
+      "url": "https://plugins.lumenlan.com/v1/packages/github/1.1.0/github-1.1.0-darwin-arm64.zip",
+      "sha256": "d9f526c648f1a8a2215b158c4600c1747c0a1ad74512b3579ce51ab95ec0cb5a"
+    },
+    {
+      "platform": "linux-amd64",
+      "url": "https://plugins.lumenlan.com/v1/packages/github/1.1.0/github-1.1.0-linux-amd64.zip",
+      "sha256": "f743d3c2101eeed56d6be17cbac309d9448d54d26eea03d7f8d57d38892b6016"
+    },
+    {
+      "platform": "linux-arm64",
+      "url": "https://plugins.lumenlan.com/v1/packages/github/1.1.0/github-1.1.0-linux-arm64.zip",
+      "sha256": "fa87afc9ca6e7a341b21d06f267ed723041dee1a16a438852bc3259ad9ca3a8b"
+    },
+    {
+      "platform": "windows-amd64",
+      "url": "https://plugins.lumenlan.com/v1/packages/github/1.1.0/github-1.1.0-windows-amd64.zip",
+      "sha256": "f8b6ebd6d4942b25a041cafd1082ae894b9aa3b1d7070f0e2dafd45f1e2ff95f"
+    },
+    {
+      "platform": "windows-arm64",
+      "url": "https://plugins.lumenlan.com/v1/packages/github/1.1.0/github-1.1.0-windows-arm64.zip",
+      "sha256": "9639a77944143a36d278bef24c36120d45ae42e4094d3d7e8e6eda43b8c3699f"
+    }
+  ]
+}

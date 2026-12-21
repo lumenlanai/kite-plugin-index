@@ -1,0 +1,45 @@
+{
+  "name": "volcengine",
+  "version": "1.1.0",
+  "protocol": "1.1",
+  "minCore": "v0.51.0",
+  "source": "official",
+  "manifestSha256": "ef425401dfac9278a0ebc7e3e2df08fee8b63fc44fcac024d4312c8a449808da",
+  "artifacts": [
+    {
+      "platform": "any",
+      "url": "https://plugins.lumenlan.com/v1/packages/volcengine/1.1.0/volcengine-1.1.0-any.zip",
+      "sha256": "b20c9a5d63c42e4d0e3e73e72fbf9b6c58b01d675278c1c258b23da9968233f4"
+    },
+    {
+      "platform": "darwin-amd64",
+      "url": "https://plugins.lumenlan.com/v1/packages/volcengine/1.1.0/volcengine-1.1.0-darwin-amd64.zip",
+      "sha256": "ff146e9090fedf886f5a1dba656d81ae0f8f4d92a0ba2017411832315ae343b3"
+    },
+    {
+      "platform": "darwin-arm64",
+      "url": "https://plugins.lumenlan.com/v1/packages/volcengine/1.1.0/volcengine-1.1.0-darwin-arm64.zip",
+      "sha256": "645a51bd790005f0bb77b445fd9a35b58865151d8a672ed0628bdc10033e1d50"
+    },
+    {
+      "platform": "linux-amd64",
+      "url": "https://plugins.lumenlan.com/v1/packages/volcengine/1.1.0/volcengine-1.1.0-linux-amd64.zip",
+      "sha256": "86f5e2ed33a0fdde426ec26f1df5deaf56d434c3a1fa742a3daa3e4ed9802605"
+    },
+    {
+      "platform": "linux-arm64",
+      "url": "https://plugins.lumenlan.com/v1/packages/volcengine/1.1.0/volcengine-1.1.0-linux-arm64.zip",
+      "sha256": "4197c1fd907e2f28b1da6ae04674df281dbaf4855f06edf3e366ca1221b36a37"
+    },
+    {
+      "platform": "windows-amd64",
+      "url": "https://plugins.lumenlan.com/v1/packages/volcengine/1.1.0/volcengine-1.1.0-windows-amd64.zip",
+      "sha256": "5ac584702cef26bab8d6b82488c3c2c8a1c4408b4c07ce0c49e4b450480898dc"
+    },
+    {
+      "platform": "windows-arm64",
+      "url": "https://plugins.lumenlan.com/v1/packages/volcengine/1.1.0/volcengine-1.1.0-windows-arm64.zip",
+      "sha256": "1e41b8e441d35bc4be52f2272dc964ca143b9e50146b978e6fddbdd343023310"
+    }
+  ]
+}
