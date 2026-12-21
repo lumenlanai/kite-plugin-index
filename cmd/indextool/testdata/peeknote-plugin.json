@@ -1,0 +1,50 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "peeknote",
+  "version": "1.0.0",
+  "description": "Browse a bundled collection of sample notes.",
+  "author": {"name": "Lumenlan"},
+  "license": "Apache-2.0",
+  "repository": "https://github.com/lumenlanai/kite-plugin-template",
+  "extensions": {
+    "com.lumenlan.kite": {
+      "protocol": "1.1",
+      "toolPrefix": "peeknote",
+      "displayName": {"zh": "示例笔记", "en": "Sample notes"},
+      "category": "other",
+      "tools": {
+        "list_notes": {
+          "server": "peeknote",
+          "risk": "read",
+          "label": {"zh": "列出笔记", "en": "List notes"}
+        },
+        "get_note": {
+          "server": "peeknote",
+          "risk": "read",
+          "label": {"zh": "查看笔记", "en": "Get note"}
+        }
+      },
+      "cards": [
+        {
+          "id": "notes",
+          "position": "plugin_detail",
+          "kind": "status",
+          "title": {"zh": "示例笔记", "en": "Sample notes"},
+          "tool": "list_notes"
+        }
+      ],
+      "app": {
+        "views": [
+          {
+            "name": "main",
+            "file": "com.lumenlan.kite/ui/main.html",
+            "title": {"zh": "示例笔记", "en": "Sample notes"}
+          }
+        ],
+        "entry": "main",
+        "uses": ["self:*"],
+        "nav": {"default": "shown"}
+      }
+    }
+  }
+}

@@ -3,6 +3,8 @@ name: Publish plugin directory
 on:
   push:
     tags: ['v*']
+  # A manual run is a rehearsal: it goes through every step up to signing and never signs or uploads.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -24,6 +26,15 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      - name: Register the bundled ops package from the core release
+        env:
+          PLUGIN_CORE_RELEASE_TAG: ${{ vars.PLUGIN_CORE_RELEASE_TAG }}
+        run: |
+          # The core repository release that carries the ops package. Keep it set: a directory
+          # published without it no longer lists ops.
+          if [ -n "$PLUGIN_CORE_RELEASE_TAG" ]; then
+            go run ./cmd/indextool fetch-core --tag "$PLUGIN_CORE_RELEASE_TAG"
+          fi
       - name: Verify directory sources
         run: go run ./cmd/indextool verify
       - name: Fetch the previous directory and build its successor
@@ -50,7 +61,7 @@ jobs:
               echo 'has_previous=true' >> "$GITHUB_OUTPUT"
               ;;
             404)
-              python3 .github/scripts/check-first-release.py
+              if [ "$GITHUB_REF_TYPE" = tag ]; then python3 .github/scripts/check-first-release.py; fi
               go run ./cmd/indextool build --first
               echo 'has_previous=false' >> "$GITHUB_OUTPUT"
               ;;
@@ -65,14 +76,14 @@ jobs:
       - name: Check that published releases are unchanged
         if: steps.directory.outputs.has_previous == 'true'
         run: go run ./cmd/indextool check-immutable --prev "$RUNNER_TEMP/previous-index.json"
-      - name: Check icons in added releases
+      - name: Check packages and app views in added releases
         env:
           HAS_PREVIOUS: ${{ steps.directory.outputs.has_previous }}
         run: |
           if [ "$HAS_PREVIOUS" = true ]; then
-            go run ./cmd/indextool check-icons --prev "$RUNNER_TEMP/previous-index.json"
+            go run ./cmd/indextool check-packages --prev "$RUNNER_TEMP/previous-index.json"
           else
-            go run ./cmd/indextool check-icons --first
+            go run ./cmd/indextool check-packages --first
           fi
       - name: Stage added releases
         env:
@@ -84,15 +95,18 @@ jobs:
             go run ./cmd/indextool stage --first --out "$RUNNER_TEMP/plugin-stage"
           fi
       - name: Sign the directory
+        if: github.event_name == 'push'
         env:
           PLUGIN_SIGNING_KEY: ${{ secrets.PLUGIN_SIGNING_KEY }}
           PLUGIN_SIGNING_KEY_ID: ${{ vars.PLUGIN_SIGNING_KEY_ID }}
         run: go run ./cmd/indextool sign --out "$RUNNER_TEMP/plugin-stage"
       - name: Install the Alibaba Cloud OSS client
+        if: github.event_name == 'push'
         run: |
           python3 -m venv "$RUNNER_TEMP/oss-venv"
           "$RUNNER_TEMP/oss-venv/bin/python" -m pip install 'oss2==2.19.1'
       - name: Upload the signed directory to OSS
+        if: github.event_name == 'push'
         env:
           PLUGIN_OSS_ENDPOINT: ${{ vars.PLUGIN_OSS_ENDPOINT }}
           PLUGIN_OSS_BUCKET: ${{ vars.PLUGIN_OSS_BUCKET }}

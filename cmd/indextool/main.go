@@ -16,14 +16,14 @@ func main() {
 }
 
 func run(args []string) error {
-	const usage = "usage: indextool verify | build (--first | --prev PATH --prev-sig PATH) | check-reserved --prev PATH --next PATH | check-immutable --prev PATH | check-icons (--first | --prev PATH | --added) | stage (--first | --prev PATH) --out DIR | sign --out DIR"
+	const usage = "usage: indextool verify | build (--first | --prev PATH --prev-sig PATH) | check-reserved --prev PATH --next PATH | check-immutable --prev PATH | check-icons (--first | --prev PATH | --added) | check-apps (--first | --prev PATH | --added) | check-packages (--first | --prev PATH | --added) | fetch-core --tag TAG | stage (--first | --prev PATH) --out DIR | sign --out DIR"
 	if len(args) == 0 {
 		return errors.New(usage)
 	}
 
 	flags := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	var first, added bool
-	var prev, prevSig, next, out string
+	var prev, prevSig, next, out, tag string
 	switch args[0] {
 	case "build":
 		flags.BoolVar(&first, "first", false, "build the first directory")
@@ -34,7 +34,9 @@ func run(args []string) error {
 		flags.StringVar(&next, "next", "", "new directory")
 	case "check-immutable":
 		flags.StringVar(&prev, "prev", "", "previous directory")
-	case "check-icons":
+	case "fetch-core":
+		flags.StringVar(&tag, "tag", "", "core release tag that carries the ops package")
+	case "check-icons", "check-apps", "check-packages":
 		flags.BoolVar(&first, "first", false, "check all releases")
 		flags.StringVar(&prev, "prev", "", "previous directory")
 		flags.BoolVar(&added, "added", false, "read added name/version pairs from stdin")
@@ -86,7 +88,7 @@ func run(args []string) error {
 			return errors.New(usage)
 		}
 		return checkImmutable(".", prev)
-	case "check-icons":
+	case "check-icons", "check-apps", "check-packages":
 		if (first && prev != "") || (added && (first || prev != "")) || (!first && !added && prev == "") {
 			return errors.New(usage)
 		}
@@ -107,7 +109,19 @@ func run(args []string) error {
 			}
 			releases = filtered
 		}
-		return newPackageFetcher("https://github.com").checkIcons(releases)
+		fetcher := newPackageFetcher("https://github.com")
+		switch args[0] {
+		case "check-apps":
+			return fetcher.checkApps(releases)
+		case "check-packages":
+			return fetcher.checkPackages(releases, true)
+		}
+		return fetcher.checkIcons(releases)
+	case "fetch-core":
+		if tag == "" {
+			return errors.New(usage)
+		}
+		return newPackageFetcher("https://github.com").fetchCore(".", tag)
 	case "stage":
 		if out == "" || first == (prev != "") {
 			return errors.New(usage)

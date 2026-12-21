@@ -35,7 +35,21 @@ type releaseSource struct {
 	Manifest  json.RawMessage
 	Identity  reservedName
 	Artifacts []artifact
+	// Source is the release.json source ("official" or "builtin").
+	Source string
+	// Origin is empty for a package from the plugin's own repository, or originCoreRelease for a
+	// bundled package taken from a release of the core repository (published as CoreTag).
+	Origin  string
+	CoreTag string
 }
+
+const (
+	originCoreRelease = "core-release"
+	coreRepository    = "lumenlanai/kite"
+	coreReleasePlugin = "ops"
+)
+
+var coreTagPattern = regexp.MustCompile(`^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
 
 type releaseID struct {
 	Name    string `json:"name"`
@@ -146,6 +160,8 @@ func readRelease(dir, name, version string) (releaseSource, error) {
 		releaseID
 		Protocol       string     `json:"protocol"`
 		Source         string     `json:"source"`
+		Origin         string     `json:"origin"`
+		CoreTag        string     `json:"coreTag"`
 		ManifestSHA256 string     `json:"manifestSha256"`
 		Artifacts      []artifact `json:"artifacts"`
 	}
@@ -175,6 +191,16 @@ func readRelease(dir, name, version string) (releaseSource, error) {
 		!protocolPattern.MatchString(release.Protocol) || len(release.Artifacts) == 0 {
 		return releaseSource{}, fmt.Errorf("invalid release.json source, protocol or artifacts")
 	}
+	switch {
+	case release.Origin == "" && release.CoreTag == "":
+	case release.Origin == originCoreRelease && coreTagPattern.MatchString(release.CoreTag) &&
+		name == coreReleasePlugin && release.Source == "builtin":
+	default:
+		return releaseSource{}, fmt.Errorf("invalid release.json origin: only the bundled %s package may come from a core release", coreReleasePlugin)
+	}
+	if release.Source == "builtin" && hasApp(manifest) && !(release.Origin == originCoreRelease && name == coreReleasePlugin) {
+		return releaseSource{}, fmt.Errorf("a bundled app must be the %s package taken from a core release", coreReleasePlugin)
+	}
 	platforms := make(map[string]bool)
 	for _, artifact := range release.Artifacts {
 		digest, err := hex.DecodeString(artifact.SHA256)
@@ -184,7 +210,10 @@ func readRelease(dir, name, version string) (releaseSource, error) {
 		}
 		platforms[artifact.Platform] = true
 	}
-	return releaseSource{releaseID: release.releaseID, JSON: data, Manifest: manifest, Identity: identity, Artifacts: release.Artifacts}, nil
+	return releaseSource{
+		releaseID: release.releaseID, JSON: data, Manifest: manifest, Identity: identity, Artifacts: release.Artifacts,
+		Source: release.Source, Origin: release.Origin, CoreTag: release.CoreTag,
+	}, nil
 }
 
 func validArtifactURL(rawURL, name, version string) bool {

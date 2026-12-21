@@ -52,7 +52,7 @@ func (f packageFetcher) stageRelease(out string, release releaseSource) error {
 		if previous, ok := filenames[filename]; ok && !strings.EqualFold(previous, artifact.SHA256) {
 			return fmt.Errorf("artifacts disagree on sha256 for %q", filename)
 		}
-		body, err := f.fetchPackage(release.Name, release.Version, artifact)
+		body, err := f.fetchPackage(release, artifact)
 		if err != nil {
 			return fmt.Errorf("%s: %w", artifact.Platform, err)
 		}

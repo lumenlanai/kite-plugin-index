@@ -21,7 +21,7 @@ jobs:
           cache: false
       - name: Verify directory sources
         run: go run ./cmd/indextool verify
-      - name: Check icons in added releases
+      - name: List added releases
         if: github.event_name == 'pull_request'
         shell: bash
         env:
@@ -38,7 +38,10 @@ jobs:
                 fi
               fi
             done < "$added"
-          } | go run ./cmd/indextool check-icons --added
+          } | sort -u > "$RUNNER_TEMP/added-releases"
+      - name: Check packages and app views in added releases
+        if: github.event_name == 'pull_request'
+        run: go run ./cmd/indextool check-packages --added < "$RUNNER_TEMP/added-releases"
       - name: Test directory tooling
         run: go test ./...
       - name: Scan the checkout and Git history
