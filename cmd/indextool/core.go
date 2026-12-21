@@ -1,25 +1,52 @@
 package main
 
 import (
-	"archive/zip"
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
-// fetchCore registers the bundled ops package from a core repository release: it downloads
-// ops-release.json and the package, checks both digests against the unsigned release file,
-// and writes releases/ops/<version>/ as a bundled release that remembers where it came from.
-// Signing happens later, when the directory is published.
+// coreReleaseInfo is the part of GitHub's release metadata that matters here.
+type coreReleaseInfo struct {
+	TagName    string      `json:"tag_name"`
+	Draft      bool        `json:"draft"`
+	Prerelease bool        `json:"prerelease"`
+	Assets     []coreAsset `json:"assets"`
+}
+
+type coreAsset struct {
+	Name string `json:"name"`
+}
+
+func (r coreReleaseInfo) lists(name string) bool {
+	return slices.ContainsFunc(r.Assets, func(asset coreAsset) bool { return asset.Name == name })
+}
+
+// fetchCore registers the bundled ops package from a core repository release. The repository is
+// fixed. The release is read by tag through the API and must not be a draft; a pre-release is accepted
+// because the ops package is signed into the directory before the core release turns official. Only
+// the assets that release lists are fetched: ops-release.json and the packages it names. Both digests
+// are checked against the unsigned release file, then releases/ops/<version>/ is written as a bundled
+// release that remembers where it came from. Signing happens later, when the directory is published.
 func (f packageFetcher) fetchCore(root, tag string) error {
 	if !coreTagPattern.MatchString(tag) {
 		return fmt.Errorf("invalid core release tag %q", tag)
+	}
+	var info coreReleaseInfo
+	if err := f.getJSON(f.apiURL+"/repos/"+coreRepository+"/releases/tags/"+tag, &info); err != nil {
+		return fmt.Errorf("core release %s: %w", tag, err)
+	}
+	if info.TagName != tag || info.Draft {
+		return fmt.Errorf("core release %s is not a published release of that tag", tag)
+	}
+	if !info.lists("ops-release.json") {
+		return fmt.Errorf("core release %s does not list ops-release.json", tag)
 	}
 	source := releaseSource{Origin: originCoreRelease, CoreTag: tag}
 	raw, err := f.download(source.packageAddress(f.baseURL, "ops-release.json"), "")
@@ -44,11 +71,19 @@ func (f packageFetcher) fetchCore(root, tag string) error {
 		if !validArtifactURL(artifact.URL, release.Name, release.Version) {
 			return fmt.Errorf("invalid artifact for platform %q", artifact.Platform)
 		}
+		filename, err := artifact.filename()
+		if err != nil || !info.lists(filename) {
+			return fmt.Errorf("%s: core release %s does not list %q", artifact.Platform, tag, filename)
+		}
 		body, err := f.fetchPackage(source, artifact)
 		if err != nil {
 			return fmt.Errorf("%s: %w", artifact.Platform, err)
 		}
-		inside, err := zipFile(body, "plugin.json")
+		index, err := newZipIndex(body)
+		if err != nil {
+			return fmt.Errorf("%s: %w", artifact.Platform, err)
+		}
+		inside, err := index.read("plugin.json", maxPackageJSONBytes)
 		if err != nil {
 			return fmt.Errorf("%s: %w", artifact.Platform, err)
 		}
@@ -82,26 +117,4 @@ func (f packageFetcher) fetchCore(root, tag string) error {
 		return fmt.Errorf("%s: %w", dir, err)
 	}
 	return nil
-}
-
-func zipFile(body []byte, name string) ([]byte, error) {
-	pkg, err := zip.NewReader(bytes.NewReader(body), int64(len(body)))
-	if err != nil {
-		return nil, err
-	}
-	for _, file := range pkg.File {
-		if file.Name != name {
-			continue
-		}
-		if !file.Mode().IsRegular() || file.UncompressedSize64 > maxPackageJSONBytes {
-			return nil, fmt.Errorf("invalid %s in the package", name)
-		}
-		stream, err := file.Open()
-		if err != nil {
-			return nil, err
-		}
-		defer stream.Close()
-		return io.ReadAll(io.LimitReader(stream, maxPackageJSONBytes))
-	}
-	return nil, fmt.Errorf("%s is missing from the package", name)
 }

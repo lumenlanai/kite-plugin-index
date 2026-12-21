@@ -76,23 +76,14 @@ jobs:
       - name: Check that published releases are unchanged
         if: steps.directory.outputs.has_previous == 'true'
         run: go run ./cmd/indextool check-immutable --prev "$RUNNER_TEMP/previous-index.json"
-      - name: Check icons in added releases
+      - name: Check packages and app views in added releases
         env:
           HAS_PREVIOUS: ${{ steps.directory.outputs.has_previous }}
         run: |
           if [ "$HAS_PREVIOUS" = true ]; then
-            go run ./cmd/indextool check-icons --prev "$RUNNER_TEMP/previous-index.json"
+            go run ./cmd/indextool check-packages --prev "$RUNNER_TEMP/previous-index.json"
           else
-            go run ./cmd/indextool check-icons --first
-          fi
-      - name: Check app views in added releases
-        env:
-          HAS_PREVIOUS: ${{ steps.directory.outputs.has_previous }}
-        run: |
-          if [ "$HAS_PREVIOUS" = true ]; then
-            go run ./cmd/indextool check-apps --prev "$RUNNER_TEMP/previous-index.json"
-          else
-            go run ./cmd/indextool check-apps --first
+            go run ./cmd/indextool check-packages --first
           fi
       - name: Stage added releases
         env:

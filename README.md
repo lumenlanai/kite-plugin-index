@@ -22,9 +22,12 @@ holds its `release.json` (`"source": "builtin"`, `"origin": "core-release"` and 
 core `coreTag`) and `plugin.json`. Only `ops` may come from a core release. The
 publication workflow creates this entry with `indextool fetch-core --tag <tag>`
 when the `PLUGIN_CORE_RELEASE_TAG` variable of the `plugin-release` environment
-names the core release tag. It downloads `ops-release.json` and the package,
-checks the package digest and the manifest digest, and signs the entry with the
-rest of the directory. Keep the variable set, because a directory published
+names the core release tag (strictly `vX.Y.Z`). The repository is fixed to
+`lumenlanai/kite`. The tool reads the release by tag through the GitHub API, refuses a
+draft, and fetches only `ops-release.json` and the packages that release lists. A
+pre-release is accepted, because the ops package is signed into the directory before the
+core release becomes official. It checks the package digest and the manifest digest, and the
+entry is signed with the rest of the directory. Keep the variable set, because a directory published
 without it no longer lists `ops`.
 
 Submit public plugin material through a pull request. Keep internal addresses,
@@ -36,12 +39,14 @@ Run `go test ./...` and `go run ./cmd/indextool verify` from the repository root
 Official plugins may omit icons. Any icons they include must pass validation
 for the directory to publish.
 
-Apps (plugins with an `app` section) get two more checks. For every added release,
-`indextool check-apps` downloads each platform package and requires byte-identical
-view files that pass the contract suite's app checks. A bundled app must also
-build its views with the Kite app UI library: the root element of each view
-carries `data-kite-ui`. A manual run of the publication workflow is a rehearsal
-that stops before signing and uploading.
+For every added release, `indextool check-packages` downloads each platform package once. Each
+package must carry the registered `plugin.json` byte for byte, and no entry that is read (the
+manifest, `mcp.json`, a view) may appear twice in the archive. Apps (plugins with an `app`
+section) get more: all platforms carry byte-identical view files that pass the contract suite's
+app checks. Only the `ops` package taken from a core release may be a bundled app (`"source":
+"builtin"`); its views must be built with the Kite app UI library, so the root element of each
+view carries `data-kite-ui`. A manual run of the publication workflow is a rehearsal that stops
+before signing and uploading.
 
 Plugin repositories publish GitHub Releases. The directory's release workflow
 syncs release files to the origin and signs them. This repository's

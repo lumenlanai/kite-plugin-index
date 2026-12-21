@@ -16,7 +16,7 @@ func main() {
 }
 
 func run(args []string) error {
-	const usage = "usage: indextool verify | build (--first | --prev PATH --prev-sig PATH) | check-reserved --prev PATH --next PATH | check-immutable --prev PATH | check-icons (--first | --prev PATH | --added) | check-apps (--first | --prev PATH | --added) | fetch-core --tag TAG | stage (--first | --prev PATH) --out DIR | sign --out DIR"
+	const usage = "usage: indextool verify | build (--first | --prev PATH --prev-sig PATH) | check-reserved --prev PATH --next PATH | check-immutable --prev PATH | check-icons (--first | --prev PATH | --added) | check-apps (--first | --prev PATH | --added) | check-packages (--first | --prev PATH | --added) | fetch-core --tag TAG | stage (--first | --prev PATH) --out DIR | sign --out DIR"
 	if len(args) == 0 {
 		return errors.New(usage)
 	}
@@ -36,7 +36,7 @@ func run(args []string) error {
 		flags.StringVar(&prev, "prev", "", "previous directory")
 	case "fetch-core":
 		flags.StringVar(&tag, "tag", "", "core release tag that carries the ops package")
-	case "check-icons", "check-apps":
+	case "check-icons", "check-apps", "check-packages":
 		flags.BoolVar(&first, "first", false, "check all releases")
 		flags.StringVar(&prev, "prev", "", "previous directory")
 		flags.BoolVar(&added, "added", false, "read added name/version pairs from stdin")
@@ -88,7 +88,7 @@ func run(args []string) error {
 			return errors.New(usage)
 		}
 		return checkImmutable(".", prev)
-	case "check-icons", "check-apps":
+	case "check-icons", "check-apps", "check-packages":
 		if (first && prev != "") || (added && (first || prev != "")) || (!first && !added && prev == "") {
 			return errors.New(usage)
 		}
@@ -110,8 +110,11 @@ func run(args []string) error {
 			releases = filtered
 		}
 		fetcher := newPackageFetcher("https://github.com")
-		if args[0] == "check-apps" {
+		switch args[0] {
+		case "check-apps":
 			return fetcher.checkApps(releases)
+		case "check-packages":
+			return fetcher.checkPackages(releases, true)
 		}
 		return fetcher.checkIcons(releases)
 	case "fetch-core":

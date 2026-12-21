@@ -198,6 +198,9 @@ func readRelease(dir, name, version string) (releaseSource, error) {
 	default:
 		return releaseSource{}, fmt.Errorf("invalid release.json origin: only the bundled %s package may come from a core release", coreReleasePlugin)
 	}
+	if release.Source == "builtin" && hasApp(manifest) && !(release.Origin == originCoreRelease && name == coreReleasePlugin) {
+		return releaseSource{}, fmt.Errorf("a bundled app must be the %s package taken from a core release", coreReleasePlugin)
+	}
 	platforms := make(map[string]bool)
 	for _, artifact := range release.Artifacts {
 		digest, err := hex.DecodeString(artifact.SHA256)

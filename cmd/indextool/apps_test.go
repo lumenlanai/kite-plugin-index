@@ -1,6 +1,7 @@
 package main
 
 import (
+	"archive/zip"
 	"bytes"
 	"crypto/sha256"
 	"encoding/json"
@@ -28,6 +29,12 @@ func TestCheckAppsGuardsViews(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	opsManifest, err := os.ReadFile("testdata/ops-plugin.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	opsMCP := []byte(`{"$schema":"https://agent-plugins.org/schemas/1.0.0/mcp.schema.json","mcpServers":{}}`)
+	noApp := []byte(`{"name":"peeknote","version":"1.0.0","extensions":{"com.lumenlan.kite":{"toolPrefix":"peeknote"}}}`)
 	withoutMarker := bytes.Replace(view, []byte(` data-kite-ui="0.51.0"`), nil, 1)
 	external := bytes.Replace(view, []byte("</body>"), []byte(`<script src="https://evil.example/x.js"></script></body>`), 1)
 	changed := append(bytes.Clone(view), '\n')
@@ -36,39 +43,62 @@ func TestCheckAppsGuardsViews(t *testing.T) {
 		t.Fatal("a fixture edit did not apply")
 	}
 	for _, tc := range []struct {
-		name      string
-		source    string
-		manifest  []byte
-		views     [][]byte
-		wantError string
+		name        string
+		source      string
+		bundled     bool   // the ops package taken from a core release
+		manifest    []byte // registered in releases/; the package carries the same bytes unless packaged is set
+		packaged    []byte
+		views       [][]byte
+		duplicated  string // an entry written twice into every package
+		wantError   string
 	}{
 		{name: "official app", source: "official", manifest: pluginJSON, views: [][]byte{view, view}},
 		{name: "official app without the marker", source: "official", manifest: pluginJSON, views: [][]byte{withoutMarker}},
-		{name: "bundled app", source: "builtin", manifest: pluginJSON, views: [][]byte{view}},
-		{name: "bundled app without the marker", source: "builtin", manifest: pluginJSON, views: [][]byte{withoutMarker},
+		{name: "release without an app", source: "official", manifest: noApp, views: [][]byte{view}},
+		{name: "bundled ops app", source: "builtin", bundled: true, manifest: opsManifest, views: [][]byte{view}},
+		{name: "bundled ops app without the marker", source: "builtin", bundled: true, manifest: opsManifest, views: [][]byte{withoutMarker},
 			wantError: "must carry data-kite-ui"},
+		{name: "plugin repository claims a bundled app", source: "builtin", manifest: pluginJSON, views: [][]byte{view},
+			wantError: "bundled app must be the ops package"},
+		{name: "plugin repository claims bundled core tools", source: "builtin", manifest: kiteUses, views: [][]byte{view},
+			wantError: "bundled app must be the ops package"},
+		{name: "core tools in an official app", source: "official", manifest: kiteUses, views: [][]byte{view},
+			wantError: "only for bundled apps"},
 		{name: "external script", source: "official", manifest: pluginJSON, views: [][]byte{external}, wantError: "app view main"},
 		{name: "views differ by one byte", source: "official", manifest: pluginJSON, views: [][]byte{view, changed},
 			wantError: "differs across platforms"},
-		{name: "core tools in an official app", source: "official", manifest: kiteUses, views: [][]byte{view},
-			wantError: "only for bundled apps"},
-		{name: "core tools in a bundled app", source: "builtin", manifest: kiteUses, views: [][]byte{view}},
+		{name: "package has an app the registered manifest lacks", source: "official", manifest: noApp, packaged: pluginJSON,
+			views: [][]byte{view}, wantError: "differs from the registered manifest"},
+		{name: "view entry appears twice", source: "official", manifest: pluginJSON, views: [][]byte{view},
+			duplicated: appViewPath, wantError: "more than one " + appViewPath},
+		{name: "plugin.json entry appears twice", source: "official", manifest: pluginJSON, views: [][]byte{view},
+			duplicated: "plugin.json", wantError: "more than one plugin.json"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root, _ := fixture(t)
+			name, directory, mcp, extra := "peeknote", "/lumenlanai/kite-plugin-peeknote/releases/download/v1.0.0/", mcpJSON, ""
+			if tc.bundled {
+				name, directory, mcp = "ops", "/lumenlanai/kite/releases/download/v0.51.0/", opsMCP
+				extra = `,"origin":"core-release","coreTag":"v0.51.0"`
+			}
+			packaged := tc.manifest
+			if tc.packaged != nil {
+				packaged = tc.packaged
+			}
 			packages := make(map[string][]byte)
 			var artifacts []artifact
 			for i, shown := range tc.views {
-				body := fixtureZIP(t, map[string][]byte{"plugin.json": tc.manifest, "mcp.json": mcpJSON, appViewPath: shown})
-				name := fmt.Sprintf("peeknote-%d.zip", i)
+				body := duplicateZIP(t, map[string][]byte{"plugin.json": packaged, "mcp.json": mcp, appViewPath: shown},
+					tc.duplicated, []byte("other bytes"))
+				file := fmt.Sprintf("%s-%d.zip", name, i)
 				artifacts = append(artifacts, artifact{
 					Platform: fmt.Sprintf("platform-%d", i),
-					URL:      "https://plugins.lumenlan.com/v1/packages/peeknote/1.0.0/" + name,
+					URL:      "https://plugins.lumenlan.com/v1/packages/" + name + "/1.0.0/" + file,
 					SHA256:   fmt.Sprintf("%x", sha256.Sum256(body)),
 				})
-				packages["/lumenlanai/kite-plugin-peeknote/releases/download/v1.0.0/"+name] = body
+				packages[directory+file] = body
 			}
-			writeRelease(t, root, "peeknote", "1.0.0", tc.source, tc.manifest, artifacts)
+			writeRelease(t, root, name, "1.0.0", tc.source, extra, tc.manifest, artifacts)
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 				body, ok := packages[req.URL.Path]
 				if !ok {
@@ -80,29 +110,14 @@ func TestCheckAppsGuardsViews(t *testing.T) {
 			}))
 			defer server.Close()
 			releases, err := addedReleases(root, "")
-			if err != nil {
-				t.Fatal(err)
+			if err == nil {
+				err = newPackageFetcher(server.URL).checkPackages(releases, true)
 			}
-			err = newPackageFetcher(server.URL).checkApps(releases)
 			if tc.wantError == "" && err != nil ||
 				tc.wantError != "" && (err == nil || !strings.Contains(err.Error(), tc.wantError)) {
-				t.Fatalf("check-apps error = %v, want %q", err, tc.wantError)
+				t.Fatalf("check-packages error = %v, want %q", err, tc.wantError)
 			}
 		})
-	}
-	// A release without an app is never downloaded.
-	root, _ := fixture(t)
-	addRelease(t, root, "1.0.0")
-	releases, err := addedReleases(root, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	failing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		t.Errorf("unexpected package request: %s", req.URL.Path)
-	}))
-	defer failing.Close()
-	if err := newPackageFetcher(failing.URL).checkApps(releases); err != nil {
-		t.Fatal(err)
 	}
 }
 
@@ -117,19 +132,36 @@ func TestFetchCoreRegistersBundledOps(t *testing.T) {
 	}
 	opsMCP := []byte(`{"$schema":"https://agent-plugins.org/schemas/1.0.0/mcp.schema.json","mcpServers":{}}`)
 	body := fixtureZIP(t, map[string][]byte{"plugin.json": opsManifest, "mcp.json": opsMCP, appViewPath: view})
-	published := func(sum [32]byte, name string) []byte {
+	twice := duplicateZIP(t, map[string][]byte{"plugin.json": opsManifest, "mcp.json": opsMCP, appViewPath: view}, "plugin.json", []byte("{}"))
+	published := func(pkg []byte, name string) []byte {
 		return fmt.Appendf(nil, `{"name":%q,"version":"1.0.0","protocol":"1.1","minCore":"0.51.0","source":"official",
 			"manifestSha256":"%x","artifacts":[{"platform":"any","url":"https://plugins.lumenlan.com/v1/packages/%s/1.0.0/ops-1.0.0.zip","sha256":"%x"}]}`,
-			name, sha256.Sum256(opsManifest), name, sum)
+			name, sha256.Sum256(opsManifest), name, sha256.Sum256(pkg))
+	}
+	listing := func(tag string, draft, prerelease bool, assets ...string) []byte {
+		info := map[string]any{"tag_name": tag, "draft": draft, "prerelease": prerelease}
+		var listed []map[string]string
+		for _, name := range assets {
+			listed = append(listed, map[string]string{"name": name})
+		}
+		info["assets"] = listed
+		data, err := json.Marshal(info)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
 	}
 	const base = "/lumenlanai/kite/releases/download/v0.51.0/"
-	serve := func(release []byte) *httptest.Server {
+	all := []string{"ops-release.json", "ops-1.0.0.zip"}
+	serve := func(info, release, pkg []byte) *httptest.Server {
 		return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 			switch req.URL.Path {
+			case "/repos/lumenlanai/kite/releases/tags/v0.51.0":
+				w.Write(info)
 			case base + "ops-release.json":
 				w.Write(release)
 			case base + "ops-1.0.0.zip":
-				w.Write(body)
+				w.Write(pkg)
 			default:
 				http.NotFound(w, req)
 			}
@@ -137,7 +169,8 @@ func TestFetchCoreRegistersBundledOps(t *testing.T) {
 	}
 
 	root, _ := fixture(t)
-	server := serve(published(sha256.Sum256(body), "ops"))
+	// A pre-release is accepted: ops is signed into the directory before the core release turns official.
+	server := serve(listing("v0.51.0", false, true, all...), published(body, "ops"), body)
 	defer server.Close()
 	fetcher := newPackageFetcher(server.URL)
 	for range 2 { // fetching the same release again changes nothing
@@ -159,10 +192,7 @@ func TestFetchCoreRegistersBundledOps(t *testing.T) {
 		t.Fatalf("unexpected ops entry: %s", ops.JSON)
 	}
 	// The package is fetched from the core release and passes the bundled-app checks.
-	if err := fetcher.checkApps(releases); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := fetcher.fetchPackage(ops, ops.Artifacts[0]); err != nil {
+	if err := fetcher.checkPackages(releases, true); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(root, "releases", "ops", "1.0.0", "plugin.json"), append(opsManifest, '\n'), 0644); err != nil {
@@ -172,13 +202,27 @@ func TestFetchCoreRegistersBundledOps(t *testing.T) {
 		t.Fatalf("fetch-core over a changed entry = %v, want an immutability error", err)
 	}
 
-	for _, tc := range []struct{ name, tag, release, wantError string }{
-		{name: "digest mismatch", tag: "v0.51.0", release: string(published(sha256.Sum256(nil), "ops")), wantError: "sha256 does not match"},
-		{name: "another plugin", tag: "v0.51.0", release: string(published(sha256.Sum256(body), "quill")), wantError: "must describe the ops package"},
-		{name: "not a release tag", tag: "main", release: string(published(sha256.Sum256(body), "ops")), wantError: "invalid core release tag"},
+	for _, tc := range []struct {
+		name, tag, wantError string
+		info, release, pkg   []byte
+	}{
+		{name: "digest mismatch", tag: "v0.51.0", info: listing("v0.51.0", false, false, all...),
+			release: published(nil, "ops"), pkg: body, wantError: "sha256 does not match"},
+		{name: "another plugin", tag: "v0.51.0", info: listing("v0.51.0", false, false, all...),
+			release: published(body, "quill"), pkg: body, wantError: "must describe the ops package"},
+		{name: "not a release tag", tag: "main", wantError: "invalid core release tag"},
+		{name: "release candidate tag", tag: "v0.51.0-rc1", wantError: "invalid core release tag"},
+		{name: "draft release", tag: "v0.51.0", info: listing("v0.51.0", true, false, all...),
+			release: published(body, "ops"), pkg: body, wantError: "not a published release"},
+		{name: "another tag in the metadata", tag: "v0.51.0", info: listing("v0.50.0", false, false, all...),
+			release: published(body, "ops"), pkg: body, wantError: "not a published release"},
+		{name: "package not listed by the release", tag: "v0.51.0", info: listing("v0.51.0", false, false, "ops-release.json"),
+			release: published(body, "ops"), pkg: body, wantError: "does not list"},
+		{name: "plugin.json entry appears twice", tag: "v0.51.0", info: listing("v0.51.0", false, false, all...),
+			release: published(twice, "ops"), pkg: twice, wantError: "more than one plugin.json"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			bad := serve([]byte(tc.release))
+			bad := serve(tc.info, tc.release, tc.pkg)
 			defer bad.Close()
 			root, _ := fixture(t)
 			err := newPackageFetcher(bad.URL).fetchCore(root, tc.tag)
@@ -192,7 +236,33 @@ func TestFetchCoreRegistersBundledOps(t *testing.T) {
 	}
 }
 
-func writeRelease(t *testing.T, root, name, version, source string, manifest []byte, artifacts []artifact) {
+// duplicateZIP writes the entries and, when name is not empty, a second entry under that name.
+func duplicateZIP(t *testing.T, entries map[string][]byte, name string, other []byte) []byte {
+	t.Helper()
+	var out bytes.Buffer
+	archive := zip.NewWriter(&out)
+	add := func(entry string, data []byte) {
+		file, err := archive.Create(entry)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := file.Write(data); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for entry, data := range entries {
+		add(entry, data)
+	}
+	if name != "" {
+		add(name, other)
+	}
+	if err := archive.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return out.Bytes()
+}
+
+func writeRelease(t *testing.T, root, name, version, source, extra string, manifest []byte, artifacts []artifact) {
 	t.Helper()
 	dir := filepath.Join(root, "releases", name, version)
 	if err := os.MkdirAll(dir, 0755); err != nil {
@@ -204,6 +274,6 @@ func writeRelease(t *testing.T, root, name, version, source string, manifest []b
 		t.Fatal(err)
 	}
 	writeFixture(t, filepath.Join(dir, "release.json"), fmt.Appendf(nil,
-		`{"name":%q,"version":%q,"protocol":"1.1","source":%q,"manifestSha256":"%x","artifacts":%s}`,
-		name, version, source, sha256.Sum256(manifest), data))
+		`{"name":%q,"version":%q,"protocol":"1.1","source":%q%s,"manifestSha256":"%x","artifacts":%s}`,
+		name, version, source, extra, sha256.Sum256(manifest), data))
 }

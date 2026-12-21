@@ -1,11 +1,10 @@
 package main
 
 import (
-	"archive/zip"
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"io"
+	"maps"
 	"path"
 	"regexp"
 	"strings"
@@ -31,31 +30,66 @@ func hasApp(manifestJSON []byte) bool {
 		string(plugin.Extensions.Kite.App) != "null"
 }
 
-// checkApps downloads each platform package of every release that declares an app and checks
-// the app section: all platforms carry byte-identical view files that pass the contract suite's
-// app checks, and bundled apps build their views with the Kite app UI library.
+// trustedBundled reports whether a release may claim the bundled-app standing: the ops package taken
+// from a core release. The claim comes from where the package is fetched, never from release.json fields alone.
+func (r releaseSource) trustedBundled() bool {
+	return r.Source == "builtin" && r.Origin == originCoreRelease && r.Name == coreReleasePlugin
+}
+
+// checkApps runs the package checks that apply to apps.
 func (f packageFetcher) checkApps(releases []releaseSource) error {
+	return f.checkPackages(releases, false)
+}
+
+// checkPackages downloads every platform package of the releases once. Each package must carry the
+// registered plugin.json byte for byte; then, for a release that declares an app, all platforms must
+// carry byte-identical view files that pass the contract suite's app checks. With icons set it also
+// runs the icon checks on the same download.
+func (f packageFetcher) checkPackages(releases []releaseSource, icons bool) error {
 	for _, release := range releases {
-		if !hasApp(release.Manifest) {
-			continue
-		}
-		var reference map[string][]byte
+		var referenceIcons, referenceViews map[string][]byte
 		for _, artifact := range release.Artifacts {
+			fail := func(err error) error { return fmt.Errorf("%s (%s): %w", release.releaseID, artifact.Platform, err) }
 			body, err := f.fetchPackage(release, artifact)
 			if err != nil {
-				return fmt.Errorf("%s (%s): %w", release.releaseID, artifact.Platform, err)
+				return fail(err)
 			}
-			views, err := checkAppPackage(body, release)
+			index, err := newZipIndex(body)
 			if err != nil {
-				return fmt.Errorf("%s (%s): %w", release.releaseID, artifact.Platform, err)
+				return fail(err)
 			}
-			if reference == nil {
-				reference = views
+			registered, err := index.read("plugin.json", maxPackageJSONBytes)
+			if err != nil {
+				return fail(err)
+			}
+			if !bytes.Equal(registered, release.Manifest) {
+				return fail(fmt.Errorf("plugin.json in the package differs from the registered manifest"))
+			}
+			if icons {
+				found, err := packageIcons(body)
+				if err != nil {
+					return fail(err)
+				}
+				if referenceIcons == nil {
+					referenceIcons = found
+				} else if !maps.EqualFunc(referenceIcons, found, bytes.Equal) {
+					return fail(fmt.Errorf("icons differ across platforms"))
+				}
+			}
+			if !hasApp(release.Manifest) {
 				continue
 			}
-			for name, data := range reference {
+			views, err := checkAppPackage(index, release)
+			if err != nil {
+				return fail(err)
+			}
+			if referenceViews == nil {
+				referenceViews = views
+				continue
+			}
+			for name, data := range referenceViews {
 				if !bytes.Equal(data, views[name]) {
-					return fmt.Errorf("%s (%s): view %s differs across platforms", release.releaseID, artifact.Platform, name)
+					return fail(fmt.Errorf("view %s differs across platforms", name))
 				}
 			}
 		}
@@ -64,56 +98,25 @@ func (f packageFetcher) checkApps(releases []releaseSource) error {
 }
 
 // checkAppPackage runs the contract suite's app checks on one package and returns its views by name.
-func checkAppPackage(body []byte, release releaseSource) (map[string][]byte, error) {
-	pkg, err := zip.NewReader(bytes.NewReader(body), int64(len(body)))
+func checkAppPackage(index zipIndex, release releaseSource) (map[string][]byte, error) {
+	bundled := release.trustedBundled()
+	if release.Source == "builtin" && !bundled {
+		return nil, fmt.Errorf("a bundled app must be the ops package taken from a core release")
+	}
+	mcpJSON, err := index.read("mcp.json", maxPackageJSONBytes)
 	if err != nil {
 		return nil, err
 	}
-	files := make(map[string]*zip.File, len(pkg.File))
-	for _, file := range pkg.File {
-		files[file.Name] = file
-	}
-	read := func(name string, limit int64) ([]byte, error) {
-		file := files[name]
-		if file == nil || !file.Mode().IsRegular() || int64(file.UncompressedSize64) > limit {
-			return nil, fmt.Errorf("package file %s is missing or too large", name)
-		}
-		stream, err := file.Open()
-		if err != nil {
-			return nil, err
-		}
-		defer stream.Close()
-		data, err := io.ReadAll(io.LimitReader(stream, limit+1))
-		if err != nil {
-			return nil, err
-		}
-		if int64(len(data)) > limit {
-			return nil, fmt.Errorf("package file %s is too large", name)
-		}
-		return data, nil
-	}
-	pluginJSON, err := read("plugin.json", maxPackageJSONBytes)
-	if err != nil {
-		return nil, err
-	}
-	if !bytes.Equal(pluginJSON, release.Manifest) {
-		return nil, fmt.Errorf("plugin.json in the package differs from the registered manifest")
-	}
-	mcpJSON, err := read("mcp.json", maxPackageJSONBytes)
-	if err != nil {
-		return nil, err
-	}
-	m, err := manifest.Parse(pluginJSON, mcpJSON)
+	m, err := manifest.Parse(release.Manifest, mcpJSON)
 	if err != nil {
 		return nil, fmt.Errorf("invalid plugin package: %w", err)
 	}
 	if m.App == nil {
 		return nil, fmt.Errorf("package manifest has no app section")
 	}
-	bundled := release.Source == "builtin"
 	views := make(map[string][]byte, len(m.App.Views))
 	for _, view := range m.App.Views {
-		data, err := read(path.Clean(view.File), manifest.MaxViewBytes)
+		data, err := index.read(path.Clean(view.File), manifest.MaxViewBytes)
 		if err != nil {
 			return nil, fmt.Errorf("app view %s: %w", view.Name, err)
 		}

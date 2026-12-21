@@ -22,11 +22,17 @@ const maxPackageBytes = 20 << 20
 
 type packageFetcher struct {
 	baseURL string
-	client  *http.Client
+	// apiURL serves release metadata (https://api.github.com for the real GitHub).
+	apiURL string
+	client *http.Client
 }
 
 func newPackageFetcher(baseURL string) packageFetcher {
-	return packageFetcher{baseURL: baseURL, client: &http.Client{
+	apiURL := baseURL
+	if baseURL == "https://github.com" {
+		apiURL = "https://api.github.com"
+	}
+	return packageFetcher{baseURL: baseURL, apiURL: apiURL, client: &http.Client{
 		Timeout: 60 * time.Second,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= 10 || req.URL.Scheme != via[0].URL.Scheme {
@@ -61,6 +67,31 @@ func (f packageFetcher) fetchPackage(release releaseSource, a artifact) ([]byte,
 		return nil, err
 	}
 	return f.download(release.packageAddress(f.baseURL, filename), a.SHA256)
+}
+
+// getJSON reads a small GitHub API document.
+func (f packageFetcher) getJSON(address string, value any) error {
+	request, err := http.NewRequest(http.MethodGet, address, nil)
+	if err != nil {
+		return err
+	}
+	request.Header.Set("Accept", "application/vnd.github+json")
+	response, err := f.client.Do(request)
+	if err != nil {
+		return err
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return fmt.Errorf("%s returned HTTP %d", address, response.StatusCode)
+	}
+	data, err := io.ReadAll(io.LimitReader(response.Body, maxPackageJSONBytes+1))
+	if err != nil {
+		return err
+	}
+	if len(data) > maxPackageJSONBytes {
+		return fmt.Errorf("%s is too large", address)
+	}
+	return json.Unmarshal(data, value)
 }
 
 // download fetches an address with the package size limit and, when sha256 is not empty, checks its digest.
