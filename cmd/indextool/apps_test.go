@@ -43,14 +43,14 @@ func TestCheckAppsGuardsViews(t *testing.T) {
 		t.Fatal("a fixture edit did not apply")
 	}
 	for _, tc := range []struct {
-		name        string
-		source      string
-		bundled     bool   // the ops package taken from a core release
-		manifest    []byte // registered in releases/; the package carries the same bytes unless packaged is set
-		packaged    []byte
-		views       [][]byte
-		duplicated  string // an entry written twice into every package
-		wantError   string
+		name       string
+		source     string
+		bundled    bool   // the ops package taken from a core release
+		manifest   []byte // registered in releases/; the package carries the same bytes unless packaged is set
+		packaged   []byte
+		views      [][]byte
+		duplicated string // an entry written twice into every package
+		wantError  string
 	}{
 		{name: "official app", source: "official", manifest: pluginJSON, views: [][]byte{view, view}},
 		{name: "official app without the marker", source: "official", manifest: pluginJSON, views: [][]byte{withoutMarker}},
