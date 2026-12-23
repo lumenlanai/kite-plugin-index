@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
@@ -39,6 +40,80 @@ func TestBuildKeepsPreviousReserved(t *testing.T) {
 	if !slices.Equal(index.Reserved, want) || len(index.Plugins) != 1 {
 		t.Fatalf("reserved = %+v, plugins = %d, want %+v and one plugin", index.Reserved, len(index.Plugins), want)
 	}
+
+	// Without a 1.2 release the directory is byte for byte what it was before protocolReleases.
+	manifest := sha256.Sum256([]byte(`{"name":"quill","version":"1.0.0","extensions":{"com.lumenlan.kite":{"toolPrefix":"quill"}}}`))
+	release := func(version, protocol string) string {
+		return `{"name":"quill","version":"` + version + `","protocol":"` + protocol + `","source":"official","manifestSha256":"%x",` +
+			`"artifacts":[{"platform":"linux-amd64","url":"https://plugins.lumenlan.com/v1/packages/quill/` + version + `/quill.zip",` +
+			`"sha256":"0000000000000000000000000000000000000000000000000000000000000001"}]}`
+	}
+	const tail = `"builtin":[],"revoked":[],"reserved":[{"name":"quill","toolPrefix":"quill"},{"name":"vellum","toolPrefix":"vellum"}]}`
+	old := `{"generatedAt":"2026-01-01T00:00:01Z","plugins":[` + fmt.Sprintf(release("1.0.0", "1.0"), manifest) + `],` + tail
+	if got, want := directoryBytes(t, index), indented(t, old); !bytes.Equal(got, want) {
+		t.Fatalf("directory = %s, want %s", got, want)
+	}
+
+	// A 1.2 release is listed only under protocolReleases, where cores up to 0.51 do not look.
+	newer := addRelease(t, root, "1.2.0")
+	path := filepath.Join(newer, "release.json")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFixture(t, path, bytes.Replace(data, []byte(`"protocol":"1.0"`), []byte(`"protocol":"1.2"`), 1))
+	index, err = buildIndex(root, previous, previous+".sig", publishedAt.Add(time.Second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	newerManifest := sha256.Sum256([]byte(`{"name":"quill","version":"1.2.0","extensions":{"com.lumenlan.kite":{"toolPrefix":"quill"}}}`))
+	both := strings.Replace(old, `"builtin"`, `"protocolReleases":{"1.2":[`+fmt.Sprintf(release("1.2.0", "1.2"), newerManifest)+`]},"builtin"`, 1)
+	if got, want := directoryBytes(t, index), indented(t, both); !bytes.Equal(got, want) {
+		t.Fatalf("directory = %s, want %s", got, want)
+	}
+
+	// Once published, the 1.2 release is as immutable as any other, and it cannot be listed twice.
+	published := filepath.Join(root, "published.json")
+	if err := writeJSON(published, index); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkImmutable(root, published); err != nil {
+		t.Fatal(err)
+	}
+	writeFixture(t, path, bytes.Replace(data, []byte(`"protocol":"1.0"`), []byte(`"protocol":"1.1"`), 1))
+	if err := checkImmutable(root, published); err == nil || !strings.Contains(err.Error(), "quill/1.2.0: protocol") {
+		t.Fatalf("check-immutable = %v, want the changed protocol of quill/1.2.0", err)
+	}
+	index.Plugins = append(index.Plugins, index.ProtocolReleases["1.2"][0])
+	if err := writeJSON(published, index); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readPublished(published); err == nil || !strings.Contains(err.Error(), `duplicate published release "quill/1.2.0"`) {
+		t.Fatalf("read a release listed twice = %v, want a conflict", err)
+	}
+}
+
+func directoryBytes(t *testing.T, index directory) []byte {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "index.json")
+	if err := writeJSON(path, index); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+func indented(t *testing.T, compact string) []byte {
+	t.Helper()
+	var out bytes.Buffer
+	if err := json.Indent(&out, []byte(compact), "", "  "); err != nil {
+		t.Fatal(err)
+	}
+	out.WriteByte('\n')
+	return out.Bytes()
 }
 
 func TestCheckReservedRejectsRemoval(t *testing.T) {
