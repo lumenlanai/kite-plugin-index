@@ -1,0 +1,277 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "cloudflare",
+  "version": "1.2.0",
+  "description": "Sites, DNS and usage costs",
+  "author": {
+    "name": "Lumenlan"
+  },
+  "license": "Apache-2.0",
+  "repository": "https://github.com/lumenlanai/kite-plugin-cloudflare",
+  "extensions": {
+    "com.lumenlan.kite": {
+      "protocol": "1.2",
+      "toolPrefix": "cloudflare",
+      "displayName": {
+        "zh": "Cloudflare",
+        "en": "Cloudflare"
+      },
+      "category": "ops",
+      "hosts": [
+        "api.cloudflare.com"
+      ],
+      "connect": {
+        "site": {
+          "id": "cloudflare",
+          "name": {
+            "zh": "Cloudflare",
+            "en": "Cloudflare"
+          }
+        },
+        "methods": [
+          {
+            "id": "token",
+            "type": "secret",
+            "label": {
+              "zh": "API 令牌",
+              "en": "API token"
+            },
+            "help": {
+              "zh": "填个人资料里建的用户令牌，账号令牌不能用。",
+              "en": "Enter a user token made in your profile. Account tokens don’t work."
+            },
+            "guide": {
+              "ways": [
+                {
+                  "title": {
+                    "zh": "手动",
+                    "en": "By hand"
+                  },
+                  "steps": [
+                    {
+                      "text": {
+                        "zh": "打开新建令牌页。链接会预先选好名字和权限。",
+                        "en": "Open the new token page. The link fills in the name and permissions."
+                      },
+                      "link": {
+                        "label": {
+                          "zh": "打开新建令牌页",
+                          "en": "Open the token page"
+                        },
+                        "url": "https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22zone%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22dns%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22zone_settings%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22ssl_and_certificates%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22billing%22%2C%22type%22%3A%22read%22%7D%5D&accountId=*&zoneId=all&name=Kite"
+                      }
+                    },
+                    {
+                      "text": {
+                        "zh": "核对下面 5 项权限都在，范围是全部账号和全部域名。缺哪一项就手动加上。",
+                        "en": "Check that these 5 permissions are there, for all accounts and all zones. Add any that are missing."
+                      },
+                      "code": {
+                        "zh": "Zone Read\nDNS Edit\nZone Settings Edit\nSSL and Certificates Edit\nBilling Read",
+                        "en": "Zone Read\nDNS Edit\nZone Settings Edit\nSSL and Certificates Edit\nBilling Read"
+                      }
+                    },
+                    {
+                      "text": {
+                        "zh": "点「Continue to summary」，再点「Create token」。把显示的令牌填到这个页面，它只显示这一次。",
+                        "en": "Select Continue to summary, then Create token. Enter the token on this page. It’s shown only once."
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "credentialType": "api_token",
+            "fields": [
+              {
+                "key": "token",
+                "label": {
+                  "zh": "令牌",
+                  "en": "Token"
+                },
+                "secret": true,
+                "vaultField": "secret"
+              }
+            ],
+            "delivery": {
+              "mode": "proxy",
+              "hosts": [
+                "api.cloudflare.com"
+              ],
+              "header": {
+                "name": "Authorization",
+                "prefix": "Bearer ",
+                "field": "token"
+              }
+            },
+            "account": {
+              "url": "https://api.cloudflare.com/client/v4/zones?per_page=1",
+              "field": "result.account"
+            }
+          }
+        ]
+      },
+      "tools": {
+        "get_account": {
+          "server": "cloudflare",
+          "risk": "read",
+          "label": {
+            "zh": "查看账号",
+            "en": "Get account"
+          },
+          "role": "health"
+        },
+        "get_billing": {
+          "server": "cloudflare",
+          "risk": "read",
+          "label": {
+            "zh": "查看用量费用",
+            "en": "Get usage costs"
+          },
+          "role": "billing"
+        },
+        "list_resources": {
+          "server": "cloudflare",
+          "risk": "read",
+          "label": {
+            "zh": "查看域名与解析记录",
+            "en": "List zones and DNS records"
+          },
+          "role": "resources"
+        },
+        "list_dns_records": {
+          "server": "cloudflare",
+          "risk": "read",
+          "label": {
+            "zh": "查看解析记录",
+            "en": "List DNS records"
+          }
+        },
+        "get_dns_record": {
+          "server": "cloudflare",
+          "risk": "read",
+          "label": {
+            "zh": "查看解析记录详情",
+            "en": "Get DNS record"
+          }
+        },
+        "create_dns_record": {
+          "server": "cloudflare",
+          "risk": "write",
+          "label": {
+            "zh": "添加解析记录",
+            "en": "Create DNS record"
+          }
+        },
+        "update_dns_record": {
+          "server": "cloudflare",
+          "risk": "write",
+          "label": {
+            "zh": "修改解析记录",
+            "en": "Update DNS record"
+          }
+        },
+        "preview_delete_dns_record": {
+          "server": "cloudflare",
+          "risk": "read",
+          "label": {
+            "zh": "查看待删除的解析记录",
+            "en": "Preview DNS record deletion"
+          },
+          "internal": true
+        },
+        "delete_dns_record": {
+          "resourceAction": {
+            "action": "delete",
+            "kinds": [
+              "dns_record"
+            ],
+            "arguments": {
+              "id": "$id"
+            }
+          },
+          "server": "cloudflare",
+          "risk": "delete",
+          "label": {
+            "zh": "删除解析记录",
+            "en": "Delete DNS record"
+          },
+          "previewTool": "preview_delete_dns_record"
+        },
+        "get_zone_settings": {
+          "server": "cloudflare",
+          "risk": "read",
+          "label": {
+            "zh": "查看网站 HTTPS 与回源认证",
+            "en": "Read site HTTPS and origin authentication"
+          }
+        },
+        "set_ssl_mode": {
+          "server": "cloudflare",
+          "risk": "write",
+          "label": {
+            "zh": "设置源站加密模式",
+            "en": "Set origin encryption mode"
+          },
+          "confirmWrite": true
+        },
+        "set_always_use_https": {
+          "server": "cloudflare",
+          "risk": "write",
+          "label": {
+            "zh": "设置强制使用 HTTPS",
+            "en": "Set HTTPS redirects"
+          }
+        },
+        "set_origin_pull": {
+          "server": "cloudflare",
+          "risk": "write",
+          "label": {
+            "zh": "设置全局回源认证",
+            "en": "Set Global Authenticated Origin Pulls"
+          },
+          "description": {
+            "zh": "切换全局回源认证。共享客户端证书验证请求来自 Cloudflare 网络。源站的主机名白名单控制服务哪些域名。严格加密模式校验源站服务端证书。",
+            "en": "Toggle Global Authenticated Origin Pulls. The shared client certificate authenticates the Cloudflare network. The origin hostname allowlist controls which domains the server serves. Full (strict) verifies the origin server certificate."
+          },
+          "confirmWrite": true
+        },
+        "issue_origin_certificate": {
+          "server": "cloudflare",
+          "risk": "write",
+          "label": {
+            "zh": "签发源站证书",
+            "en": "Issue origin certificate"
+          },
+          "confirmWrite": true
+        },
+        "list_origin_certificates": {
+          "server": "cloudflare",
+          "risk": "read",
+          "label": {
+            "zh": "查看源站证书",
+            "en": "List origin certificates"
+          }
+        },
+        "preview_revoke_origin_certificate": {
+          "server": "cloudflare",
+          "risk": "read",
+          "label": {
+            "zh": "查看待吊销的证书",
+            "en": "Preview certificate revocation"
+          },
+          "internal": true
+        },
+        "revoke_origin_certificate": {
+          "server": "cloudflare",
+          "risk": "delete",
+          "label": {
+            "zh": "吊销源站证书",
+            "en": "Revoke origin certificate"
+          },
+          "previewTool": "preview_revoke_origin_certificate"
+        }
+      }
+    }
+  }
+}
