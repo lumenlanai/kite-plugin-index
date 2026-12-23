@@ -30,6 +30,18 @@ core release becomes official. It checks the package digest and the manifest dig
 entry is signed with the rest of the directory. Keep the variable set, because a directory published
 without it no longer lists `ops`.
 
+### Releases on newer plugin protocols
+
+The directory has two release lists. `plugins` holds releases on protocol 1.0 and
+1.1. Releases on protocol 1.2 are listed in `protocolReleases["1.2"]`, because Kite
+core 0.51 and earlier read only `plugins` and cannot install them. Newer cores read
+both. The directory tool chooses the list from `protocol` in `release.json`; source
+files, signatures, file names and addresses are the same for both. A name and version
+may appear only once across the two lists, and published releases stay unchanged in
+either of them.
+
+Publish 1.2 releases only after the Kite core 0.52 release is available.
+
 Submit public plugin material through a pull request. Keep internal addresses,
 credentials and private Skills out of these files.
 

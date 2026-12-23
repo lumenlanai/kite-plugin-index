@@ -16,9 +16,33 @@ import (
 type directory struct {
 	GeneratedAt time.Time         `json:"generatedAt"`
 	Plugins     []json.RawMessage `json:"plugins"`
-	Builtin     []builtinEntry    `json:"builtin"`
-	Revoked     []revocation      `json:"revoked"`
-	Reserved    []reservedName    `json:"reserved"`
+	// ProtocolReleases holds, by protocol, the releases that cores up to 0.51 cannot install.
+	// Those cores read only Plugins.
+	ProtocolReleases map[string][]json.RawMessage `json:"protocolReleases,omitempty"`
+	Builtin          []builtinEntry               `json:"builtin"`
+	Revoked          []revocation                 `json:"revoked"`
+	Reserved         []reservedName               `json:"reserved"`
+}
+
+// add lists a release where the cores that can install its protocol look for it.
+func (d *directory) add(protocol string, release json.RawMessage) {
+	if protocol == "1.0" || protocol == "1.1" {
+		d.Plugins = append(d.Plugins, release)
+		return
+	}
+	if d.ProtocolReleases == nil {
+		d.ProtocolReleases = make(map[string][]json.RawMessage)
+	}
+	d.ProtocolReleases[protocol] = append(d.ProtocolReleases[protocol], release)
+}
+
+// releases returns every listed release, whichever field holds it.
+func (d directory) releases() []json.RawMessage {
+	all := slices.Clone(d.Plugins)
+	for _, protocol := range slices.Sorted(maps.Keys(d.ProtocolReleases)) {
+		all = append(all, d.ProtocolReleases[protocol]...)
+	}
+	return all
 }
 
 type revocation struct {
@@ -74,7 +98,7 @@ func buildIndex(root, prev, prevSig string, now time.Time) (directory, error) {
 		reserved[pair] = struct{}{}
 	}
 	for _, release := range releases {
-		index.Plugins = append(index.Plugins, release.JSON)
+		index.add(release.Protocol, release.JSON)
 		reserved[release.Identity] = struct{}{}
 	}
 	for _, builtin := range builtins {

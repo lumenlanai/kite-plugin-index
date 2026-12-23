@@ -128,8 +128,9 @@ func readPublished(prev string) (map[releaseID]json.RawMessage, error) {
 	if index.Plugins == nil {
 		return nil, fmt.Errorf("%s: plugins must be an array", prev)
 	}
-	published := make(map[releaseID]json.RawMessage, len(index.Plugins))
-	for _, raw := range index.Plugins {
+	listed := index.releases()
+	published := make(map[releaseID]json.RawMessage, len(listed))
+	for _, raw := range listed {
 		var id releaseID
 		if err := json.Unmarshal(raw, &id); err != nil {
 			return nil, fmt.Errorf("%s: decode published release: %w", prev, err)

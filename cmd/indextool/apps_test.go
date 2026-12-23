@@ -39,7 +39,8 @@ func TestCheckAppsGuardsViews(t *testing.T) {
 	external := bytes.Replace(view, []byte("</body>"), []byte(`<script src="https://evil.example/x.js"></script></body>`), 1)
 	changed := append(bytes.Clone(view), '\n')
 	kiteUses := bytes.Replace(pluginJSON, []byte(`"uses": ["self:*"]`), []byte(`"uses": ["kite:kite_list_plugins"]`), 1)
-	if bytes.Equal(kiteUses, pluginJSON) || bytes.Equal(withoutMarker, view) || bytes.Equal(external, view) {
+	protocol12 := bytes.Replace(pluginJSON, []byte(`"protocol": "1.1"`), []byte(`"protocol": "1.2"`), 1)
+	if bytes.Equal(protocol12, pluginJSON) || bytes.Equal(kiteUses, pluginJSON) || bytes.Equal(withoutMarker, view) || bytes.Equal(external, view) {
 		t.Fatal("a fixture edit did not apply")
 	}
 	for _, tc := range []struct {
@@ -53,6 +54,7 @@ func TestCheckAppsGuardsViews(t *testing.T) {
 		wantError  string
 	}{
 		{name: "official app", source: "official", manifest: pluginJSON, views: [][]byte{view, view}},
+		{name: "official app on protocol 1.2", source: "official", manifest: protocol12, views: [][]byte{view}},
 		{name: "official app without the marker", source: "official", manifest: pluginJSON, views: [][]byte{withoutMarker}},
 		{name: "release without an app", source: "official", manifest: noApp, views: [][]byte{view}},
 		{name: "bundled ops app", source: "builtin", bundled: true, manifest: opsManifest, views: [][]byte{view}},

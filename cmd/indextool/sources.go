@@ -35,6 +35,7 @@ type releaseSource struct {
 	Manifest  json.RawMessage
 	Identity  reservedName
 	Artifacts []artifact
+	Protocol  string
 	// Source is the release.json source ("official" or "builtin").
 	Source string
 	// Origin is empty for a package from the plugin's own repository, or originCoreRelease for a
@@ -212,7 +213,7 @@ func readRelease(dir, name, version string) (releaseSource, error) {
 	}
 	return releaseSource{
 		releaseID: release.releaseID, JSON: data, Manifest: manifest, Identity: identity, Artifacts: release.Artifacts,
-		Source: release.Source, Origin: release.Origin, CoreTag: release.CoreTag,
+		Protocol: release.Protocol, Source: release.Source, Origin: release.Origin, CoreTag: release.CoreTag,
 	}, nil
 }
 
