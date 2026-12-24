@@ -1,0 +1,256 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "volcengine",
+  "version": "1.2.0",
+  "description": "Servers, networks and billing",
+  "author": {
+    "name": "Lumenlan"
+  },
+  "license": "Apache-2.0",
+  "repository": "https://github.com/lumenlanai/kite-plugin-volcengine",
+  "extensions": {
+    "com.lumenlan.kite": {
+      "protocol": "1.2",
+      "toolPrefix": "volcengine",
+      "displayName": {
+        "zh": "火山引擎",
+        "en": "Volcano Engine"
+      },
+      "category": "ops",
+      "hosts": [
+        "open.volcengineapi.com",
+        "billing.volcengineapi.com",
+        "iam.volcengineapi.com",
+        "ecs.ap-southeast-3.volcengineapi.com"
+      ],
+      "tools": {
+        "get_account": {
+          "server": "volcengine",
+          "risk": "read",
+          "label": {
+            "zh": "查看账号",
+            "en": "Get account"
+          },
+          "role": "health"
+        },
+        "get_billing": {
+          "server": "volcengine",
+          "risk": "read",
+          "label": {
+            "zh": "查看费用",
+            "en": "Get billing"
+          },
+          "role": "billing"
+        },
+        "list_resources": {
+          "server": "volcengine",
+          "risk": "read",
+          "label": {
+            "zh": "查看资源",
+            "en": "List resources"
+          },
+          "role": "resources"
+        },
+        "list_network": {
+          "server": "volcengine",
+          "risk": "read",
+          "label": {
+            "zh": "查看网络",
+            "en": "List networks"
+          }
+        },
+        "ensure_network": {
+          "server": "volcengine",
+          "risk": "write",
+          "label": {
+            "zh": "准备网络",
+            "en": "Prepare network"
+          },
+          "reconcilable": true
+        },
+        "stop_server": {
+          "resourceAction": {
+            "action": "stop",
+            "kinds": [
+              "server"
+            ],
+            "arguments": {
+              "instanceId": "$id",
+              "region": "$region"
+            }
+          },
+          "server": "volcengine",
+          "risk": "write",
+          "label": {
+            "zh": "停止服务器",
+            "en": "Stop server"
+          },
+          "reconcilable": true
+        },
+        "preview_start_server": {
+          "server": "volcengine",
+          "risk": "read",
+          "label": {
+            "zh": "预览服务器开机费用",
+            "en": "Preview server start"
+          }
+        },
+        "start_server": {
+          "resourceAction": {
+            "action": "start",
+            "kinds": [
+              "server"
+            ],
+            "arguments": {
+              "instanceId": "$id",
+              "region": "$region"
+            }
+          },
+          "server": "volcengine",
+          "risk": "cost",
+          "label": {
+            "zh": "启动服务器",
+            "en": "Start server"
+          },
+          "previewTool": "preview_start_server",
+          "reconcilable": true
+        },
+        "preview_release_server": {
+          "server": "volcengine",
+          "risk": "read",
+          "label": {
+            "zh": "查看释放清单",
+            "en": "Preview server release"
+          },
+          "role": "release_preview"
+        },
+        "release_server": {
+          "resourceAction": {
+            "action": "release",
+            "kinds": [
+              "server"
+            ],
+            "arguments": {
+              "instanceId": "$id",
+              "region": "$region"
+            }
+          },
+          "server": "volcengine",
+          "timeoutSec": 45,
+          "risk": "delete",
+          "label": {
+            "zh": "释放服务器",
+            "en": "Release server"
+          },
+          "previewTool": "preview_release_server",
+          "reconcilable": true,
+          "role": "release_server"
+        },
+        "reconcile": {
+          "server": "volcengine",
+          "risk": "read",
+          "label": {
+            "zh": "核对操作结果",
+            "en": "Reconcile operation"
+          },
+          "internal": true
+        }
+      },
+      "reconcileTool": "reconcile",
+      "connect": {
+        "site": {
+          "id": "volcengine",
+          "name": {
+            "zh": "火山引擎",
+            "en": "Volcano Engine"
+          }
+        },
+        "methods": [
+          {
+            "id": "access_key",
+            "type": "secret",
+            "label": {
+              "zh": "访问密钥",
+              "en": "AccessKey"
+            },
+            "help": {
+              "zh": "填子用户的访问密钥，不要用主账号的。",
+              "en": "Enter a sub-user’s key, not your main account’s."
+            },
+            "guide": {
+              "ways": [
+                {
+                  "title": {
+                    "zh": "手动",
+                    "en": "By hand"
+                  },
+                  "steps": [
+                    {
+                      "text": {
+                        "zh": "用主账号，或能管理子用户的账号，打开火山引擎的用户管理页，点「新建用户」，名字填 kite-ops。",
+                        "en": "Open the Volcano Engine user page with your main account, or one that can manage users, and create a user named kite-ops."
+                      },
+                      "link": {
+                        "label": {
+                          "zh": "打开用户管理",
+                          "en": "Open users"
+                        },
+                        "url": "https://console.volcengine.com/iam/identitymanage/user"
+                      }
+                    },
+                    {
+                      "text": {
+                        "zh": "进这个用户的详情，在「权限」页添加下面 2 项系统策略，作用范围选全局。",
+                        "en": "Open the user’s details and, under its permissions, add these 2 system policies with global scope."
+                      },
+                      "code": {
+                        "zh": "ECSFullAccess\nBillingCenterReadOnlyAccess",
+                        "en": "ECSFullAccess\nBillingCenterReadOnlyAccess"
+                      }
+                    },
+                    {
+                      "text": {
+                        "zh": "在「密钥」页创建密钥，把 Access Key ID 和 Secret Access Key 当场填到这个页面。",
+                        "en": "On the Key tab, create a key and enter the Access Key ID and Secret Access Key on this page right away."
+                      }
+                    },
+                    {
+                      "text": {
+                        "zh": "这两项不要截图外传，也不要贴给智能体。",
+                        "en": "Don’t share a screenshot of them or paste them to an agent."
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "credentialType": "access_key",
+            "fields": [
+              {
+                "key": "access_key_id",
+                "label": {
+                  "zh": "AccessKey ID",
+                  "en": "AccessKey ID"
+                },
+                "secret": false,
+                "vaultField": "access_key_id"
+              },
+              {
+                "key": "access_key_secret",
+                "label": {
+                  "zh": "AccessKey Secret",
+                  "en": "AccessKey Secret"
+                },
+                "secret": true,
+                "vaultField": "secret"
+              }
+            ],
+            "delivery": {
+              "mode": "handoff"
+            }
+          }
+        ]
+      }
+    }
+  }
+}
