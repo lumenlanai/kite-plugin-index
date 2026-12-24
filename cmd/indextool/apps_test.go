@@ -47,6 +47,7 @@ func TestCheckAppsGuardsViews(t *testing.T) {
 	composed := []byte(`{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"peeknote","version":"1.0.0",
 		"extensions":{"com.lumenlan.kite":{"protocol":"1.3","toolPrefix":"peeknote","category":"product",
 		"displayName":{"zh":"速记","en":"Peeknote"},
+		"description":{"zh":"整理笔记","en":"Sort notes"},
 		"dependencies":[{"plugin":"quill","minVersion":"1.0.0","tools":["list_notes"],"purpose":{"zh":"读取笔记","en":"Read notes"}}],
 		"app":{"views":[{"name":"main","file":"com.lumenlan.kite/ui/main.html","title":{"zh":"速记","en":"Peeknote"}}],"entry":"main","uses":[]}}}}`)
 	independent := bytes.Replace(composed, []byte(`"dependencies":[{"plugin":"quill","minVersion":"1.0.0","tools":["list_notes"],"purpose":{"zh":"读取笔记","en":"Read notes"}}],`), nil, 1)
