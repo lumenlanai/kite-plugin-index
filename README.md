@@ -36,14 +36,17 @@ longer lists the bundled apps.
 ### Releases on newer plugin protocols
 
 The directory has two release lists. `plugins` holds releases on protocol 1.0 and
-1.1. Releases on protocol 1.2 are listed in `protocolReleases["1.2"]`, because Kite
-core 0.51 and earlier read only `plugins` and cannot install them. Newer cores read
-both. The directory tool chooses the list from `protocol` in `release.json`; source
+1.1. Releases on protocol 1.2 and later are listed in `protocolReleases`, keyed by
+protocol, because Kite core 0.51 and earlier read only `plugins` and cannot install
+them. Newer cores read both and offer only the protocols they support. The directory tool chooses the list from `protocol` in `release.json`; source
 files, signatures, file names and addresses are the same for both. A name and version
 may appear only once across the two lists, and published releases stay unchanged in
 either of them.
 
-Publish 1.2 releases only after the Kite core 0.52 release is available.
+Publish 1.2 releases only after the Kite core 0.52 release is available. Protocol 1.3
+needs Kite core 0.53. A 1.3 release may be listed before that core release is final:
+cores up to 0.52 do not offer it, and a 0.53 release candidate does. Listing a name
+reserves it in every later directory, even after its versions are removed.
 
 Submit public plugin material through a pull request. Keep internal addresses,
 credentials and private Skills out of these files.
@@ -59,7 +62,8 @@ For every added release, `indextool check-packages` downloads each platform pack
 package must carry the registered `plugin.json` byte for byte, and no entry that is read (the
 manifest, `mcp.json`, a view) may appear twice in the archive. Apps (plugins with an `app`
 section) get more: all platforms carry byte-identical view files that pass the contract suite's
-app checks. Only a package listed in `core-apps.json` and taken from a core release may be a
+app checks. An app that declares `dependencies` may use only their tools and list none of its
+own in `uses`. Only a package listed in `core-apps.json` and taken from a core release may be a
 bundled app (`"source": "builtin"`); its views must be built with the Kite app UI library, so the root element of each
 view carries `data-kite-ui`. A manual run of the publication workflow is a rehearsal that stops
 before signing and uploading.

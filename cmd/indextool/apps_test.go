@@ -43,6 +43,16 @@ func TestCheckAppsGuardsViews(t *testing.T) {
 	if bytes.Equal(protocol12, pluginJSON) || bytes.Equal(kiteUses, pluginJSON) || bytes.Equal(withoutMarker, view) || bytes.Equal(external, view) {
 		t.Fatal("a fixture edit did not apply")
 	}
+	// An app that only uses the tools of the plugins it depends on has none of its own.
+	composed := []byte(`{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"peeknote","version":"1.0.0",
+		"extensions":{"com.lumenlan.kite":{"protocol":"1.3","toolPrefix":"peeknote","category":"product",
+		"displayName":{"zh":"速记","en":"Peeknote"},
+		"dependencies":[{"plugin":"quill","minVersion":"1.0.0","tools":["list_notes"],"purpose":{"zh":"读取笔记","en":"Read notes"}}],
+		"app":{"views":[{"name":"main","file":"com.lumenlan.kite/ui/main.html","title":{"zh":"速记","en":"Peeknote"}}],"entry":"main","uses":[]}}}}`)
+	independent := bytes.Replace(composed, []byte(`"dependencies":[{"plugin":"quill","minVersion":"1.0.0","tools":["list_notes"],"purpose":{"zh":"读取笔记","en":"Read notes"}}],`), nil, 1)
+	if bytes.Equal(independent, composed) {
+		t.Fatal("a fixture edit did not apply")
+	}
 	for _, tc := range []struct {
 		name       string
 		source     string
@@ -56,6 +66,9 @@ func TestCheckAppsGuardsViews(t *testing.T) {
 		{name: "official app", source: "official", manifest: pluginJSON, views: [][]byte{view, view}},
 		{name: "official app on protocol 1.2", source: "official", manifest: protocol12, views: [][]byte{view}},
 		{name: "official app without the marker", source: "official", manifest: pluginJSON, views: [][]byte{withoutMarker}},
+		{name: "app that only uses its dependencies", source: "official", manifest: composed, views: [][]byte{view}},
+		{name: "app with no tools and no dependencies", source: "official", manifest: independent, views: [][]byte{view},
+			wantError: "app.uses"},
 		{name: "release without an app", source: "official", manifest: noApp, views: [][]byte{view}},
 		{name: "bundled ops app", source: "builtin", bundled: true, manifest: opsManifest, views: [][]byte{view}},
 		{name: "bundled ops app without the marker", source: "builtin", bundled: true, manifest: opsManifest, views: [][]byte{withoutMarker},
@@ -82,6 +95,9 @@ func TestCheckAppsGuardsViews(t *testing.T) {
 			if tc.bundled {
 				name, directory, mcp = "ops", "/lumenlanai/kite/releases/download/v0.51.0/", opsMCP
 				extra = `,"origin":"core-release","coreTag":"v0.51.0"`
+			}
+			if bytes.Equal(tc.manifest, composed) || bytes.Equal(tc.manifest, independent) {
+				mcp = opsMCP // no servers of its own
 			}
 			packaged := tc.manifest
 			if tc.packaged != nil {
