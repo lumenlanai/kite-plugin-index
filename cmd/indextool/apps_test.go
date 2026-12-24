@@ -214,7 +214,7 @@ func TestFetchCoreRegistersBundledOps(t *testing.T) {
 		{name: "another plugin", tag: "v0.51.0", info: listing("v0.51.0", false, false, all...),
 			release: published(body, "quill"), pkg: body, wantError: "must describe the ops package"},
 		{name: "a second listed app the release lacks", tag: "v0.51.0", info: listing("v0.51.0", false, false, all...),
-			release: published(body, "ops"), pkg: body, apps: `["delivery","ops"]`, wantError: "does not list delivery-release.json"},
+			release: published(body, "ops"), pkg: body, apps: `["ops","delivery"]`, wantError: "does not list delivery-release.json"},
 		{name: "not a release tag", tag: "main", wantError: "invalid core release tag"},
 		{name: "release candidate tag", tag: "v0.51.0-rc1", wantError: "invalid core release tag"},
 		{name: "draft release", tag: "v0.51.0", info: listing("v0.51.0", true, false, all...),

@@ -98,6 +98,12 @@ func coreApps(root string) ([]string, error) {
 }
 
 func loadSources(root string) ([]releaseSource, []builtinSource, error) {
+	// Checked whether or not a release here comes from the core, so that a pull request that
+	// breaks the list fails.
+	apps, err := coreApps(root)
+	if err != nil {
+		return nil, nil, err
+	}
 	releaseDir := filepath.Join(root, "releases")
 	if err := filepath.WalkDir(releaseDir, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
@@ -127,9 +133,10 @@ func loadSources(root string) ([]releaseSource, []builtinSource, error) {
 			if !validVersion(version) {
 				return nil, nil, fmt.Errorf("invalid release version %s/%s", name, version)
 			}
-			release, err := readRelease(root, name, version)
+			dir := filepath.Join(releaseDir, name, version)
+			release, err := readRelease(dir, name, version, apps)
 			if err != nil {
-				return nil, nil, fmt.Errorf("%s: %w", filepath.Join(releaseDir, name, version), err)
+				return nil, nil, fmt.Errorf("%s: %w", dir, err)
 			}
 			releases = append(releases, release)
 		}
@@ -170,13 +177,20 @@ func sourceDirs(path string) ([]string, error) {
 	return dirs, nil
 }
 
-func readRelease(root, name, version string) (releaseSource, error) {
-	dir := filepath.Join(root, "releases", name, version)
-	releasePath := filepath.Join(dir, "release.json")
-	data, err := os.ReadFile(releasePath)
+func readRelease(dir, name, version string, apps []string) (releaseSource, error) {
+	data, err := os.ReadFile(filepath.Join(dir, "release.json"))
 	if err != nil {
 		return releaseSource{}, err
 	}
+	manifest, err := os.ReadFile(filepath.Join(dir, "plugin.json"))
+	if err != nil {
+		return releaseSource{}, err
+	}
+	return checkRelease(data, manifest, name, version, apps)
+}
+
+// checkRelease checks one release from the bytes of its release.json and plugin.json.
+func checkRelease(data, manifest []byte, name, version string, apps []string) (releaseSource, error) {
 	var release struct {
 		releaseID
 		Protocol       string     `json:"protocol"`
@@ -193,10 +207,6 @@ func readRelease(root, name, version string) (releaseSource, error) {
 		return releaseSource{}, fmt.Errorf("release.json name and version must match %s/%s", name, version)
 	}
 
-	manifest, err := os.ReadFile(filepath.Join(dir, "plugin.json"))
-	if err != nil {
-		return releaseSource{}, err
-	}
 	digest := sha256.Sum256(manifest)
 	if !strings.EqualFold(release.ManifestSHA256, hex.EncodeToString(digest[:])) {
 		return releaseSource{}, fmt.Errorf("plugin.json does not match manifestSha256")
@@ -213,10 +223,6 @@ func readRelease(root, name, version string) (releaseSource, error) {
 		return releaseSource{}, fmt.Errorf("invalid release.json source, protocol or artifacts")
 	}
 	if release.Origin != "" || release.CoreTag != "" {
-		apps, err := coreApps(root)
-		if err != nil {
-			return releaseSource{}, err
-		}
 		if release.Origin != originCoreRelease || !coreTagPattern.MatchString(release.CoreTag) ||
 			!slices.Contains(apps, name) || release.Source != "builtin" {
 			return releaseSource{}, fmt.Errorf("invalid release.json origin: only a bundled app listed in core-apps.json may come from a core release")

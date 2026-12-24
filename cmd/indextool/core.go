@@ -34,7 +34,8 @@ func (r coreReleaseInfo) lists(name string) bool {
 // release turns official. Only the assets that release lists are fetched: <name>-release.json and the
 // packages it names. Both digests are checked against the unsigned release file, then
 // releases/<name>/<version>/ is written as a bundled release that remembers where it came from.
-// Signing happens later, when the directory is published.
+// Nothing is written until every app has passed. Signing happens later, when the directory is
+// published.
 func (f packageFetcher) fetchCore(root, tag string) error {
 	if !coreTagPattern.MatchString(tag) {
 		return fmt.Errorf("invalid core release tag %q", tag)
@@ -50,23 +51,42 @@ func (f packageFetcher) fetchCore(root, tag string) error {
 	if info.TagName != tag || info.Draft {
 		return fmt.Errorf("core release %s is not a published release of that tag", tag)
 	}
+	entries := make([]coreEntry, 0, len(apps))
 	for _, name := range apps {
-		if err := f.fetchCoreApp(root, info, name); err != nil {
+		entry, err := f.fetchCoreApp(root, info, name, apps)
+		if err != nil {
 			return err
+		}
+		entries = append(entries, entry)
+	}
+	for _, entry := range entries {
+		if err := os.MkdirAll(entry.dir, 0755); err != nil {
+			return err
+		}
+		for name, content := range entry.files {
+			if err := os.WriteFile(filepath.Join(entry.dir, name), content, 0644); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
 }
 
-func (f packageFetcher) fetchCoreApp(root string, info coreReleaseInfo, name string) error {
+// coreEntry is a checked releases/<name>/<version> directory that has not been written yet.
+type coreEntry struct {
+	dir   string
+	files map[string][]byte
+}
+
+func (f packageFetcher) fetchCoreApp(root string, info coreReleaseInfo, name string, apps []string) (coreEntry, error) {
 	tag, releaseFile := info.TagName, name+"-release.json"
 	if !info.lists(releaseFile) {
-		return fmt.Errorf("core release %s does not list %s", tag, releaseFile)
+		return coreEntry{}, fmt.Errorf("core release %s does not list %s", tag, releaseFile)
 	}
 	source := releaseSource{Origin: originCoreRelease, CoreTag: tag}
 	raw, err := f.download(source.packageAddress(f.baseURL, releaseFile), "")
 	if err != nil {
-		return fmt.Errorf("%s: %w", releaseFile, err)
+		return coreEntry{}, fmt.Errorf("%s: %w", releaseFile, err)
 	}
 	var fields map[string]json.RawMessage
 	var release struct {
@@ -76,34 +96,34 @@ func (f packageFetcher) fetchCoreApp(root string, info coreReleaseInfo, name str
 		Artifacts      []artifact `json:"artifacts"`
 	}
 	if err := json.Unmarshal(raw, &fields); err != nil || json.Unmarshal(raw, &release) != nil {
-		return fmt.Errorf("%s: invalid JSON", releaseFile)
+		return coreEntry{}, fmt.Errorf("%s: invalid JSON", releaseFile)
 	}
 	if release.Name != name || !validVersion(release.Version) || len(release.Artifacts) == 0 {
-		return fmt.Errorf("%s must describe the %s package with at least one artifact", releaseFile, name)
+		return coreEntry{}, fmt.Errorf("%s must describe the %s package with at least one artifact", releaseFile, name)
 	}
 	var manifestBody []byte
 	for _, artifact := range release.Artifacts {
 		if !validArtifactURL(artifact.URL, release.Name, release.Version) {
-			return fmt.Errorf("invalid artifact for platform %q", artifact.Platform)
+			return coreEntry{}, fmt.Errorf("invalid artifact for platform %q", artifact.Platform)
 		}
 		filename, err := artifact.filename()
 		if err != nil || !info.lists(filename) {
-			return fmt.Errorf("%s: core release %s does not list %q", artifact.Platform, tag, filename)
+			return coreEntry{}, fmt.Errorf("%s: core release %s does not list %q", artifact.Platform, tag, filename)
 		}
 		body, err := f.fetchPackage(source, artifact)
 		if err != nil {
-			return fmt.Errorf("%s: %w", artifact.Platform, err)
+			return coreEntry{}, fmt.Errorf("%s: %w", artifact.Platform, err)
 		}
 		index, err := newZipIndex(body)
 		if err != nil {
-			return fmt.Errorf("%s: %w", artifact.Platform, err)
+			return coreEntry{}, fmt.Errorf("%s: %w", artifact.Platform, err)
 		}
 		inside, err := index.read("plugin.json", maxPackageJSONBytes)
 		if err != nil {
-			return fmt.Errorf("%s: %w", artifact.Platform, err)
+			return coreEntry{}, fmt.Errorf("%s: %w", artifact.Platform, err)
 		}
 		if digest := sha256.Sum256(inside); !strings.EqualFold(hex.EncodeToString(digest[:]), release.ManifestSHA256) {
-			return fmt.Errorf("%s: plugin.json in the package does not match manifestSha256", artifact.Platform)
+			return coreEntry{}, fmt.Errorf("%s: plugin.json in the package does not match manifestSha256", artifact.Platform)
 		}
 		manifestBody = inside
 	}
@@ -113,23 +133,20 @@ func (f packageFetcher) fetchCoreApp(root string, info coreReleaseInfo, name str
 	fields["coreTag"], _ = json.Marshal(tag)
 	data, err := json.MarshalIndent(fields, "", "  ")
 	if err != nil {
-		return err
+		return coreEntry{}, err
 	}
-	dir := filepath.Join(root, "releases", release.Name, release.Version)
-	if err := os.MkdirAll(dir, 0755); err != nil {
-		return err
+	entry := coreEntry{
+		dir:   filepath.Join(root, "releases", release.Name, release.Version),
+		files: map[string][]byte{"plugin.json": manifestBody, "release.json": append(data, '\n')},
 	}
-	for name, content := range map[string][]byte{"plugin.json": manifestBody, "release.json": append(data, '\n')} {
-		path := filepath.Join(dir, name)
+	for name, content := range entry.files {
+		path := filepath.Join(entry.dir, name)
 		if previous, err := os.ReadFile(path); err == nil && !bytes.Equal(previous, content) {
-			return fmt.Errorf("%s already exists with different content: published releases are immutable", path)
-		}
-		if err := os.WriteFile(path, content, 0644); err != nil {
-			return err
+			return coreEntry{}, fmt.Errorf("%s already exists with different content: published releases are immutable", path)
 		}
 	}
-	if _, err := readRelease(root, release.Name, release.Version); err != nil {
-		return fmt.Errorf("%s: %w", dir, err)
+	if _, err := checkRelease(entry.files["release.json"], manifestBody, release.Name, release.Version, apps); err != nil {
+		return coreEntry{}, fmt.Errorf("%s: %w", entry.dir, err)
 	}
-	return nil
+	return entry, nil
 }
