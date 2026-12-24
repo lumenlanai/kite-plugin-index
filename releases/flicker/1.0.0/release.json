@@ -1,0 +1,15 @@
+{
+  "name": "flicker",
+  "version": "1.0.0",
+  "protocol": "1.3",
+  "minCore": "v0.53.0",
+  "source": "official",
+  "manifestSha256": "26787bb486c1ccc188272d532d18b9d37dd9bd5312f074bc9920ed798861f593",
+  "artifacts": [
+    {
+      "platform": "any",
+      "url": "https://plugins.lumenlan.com/v1/packages/flicker/1.0.0/flicker-1.0.0-any.zip",
+      "sha256": "c56e54d50f35c690f556da84e805242e1aebf5ce9a9510061ab968b29d0e7ffa"
+    }
+  ]
+}
