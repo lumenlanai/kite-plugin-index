@@ -61,9 +61,9 @@ func TestCheckAppsGuardsViews(t *testing.T) {
 		{name: "bundled ops app without the marker", source: "builtin", bundled: true, manifest: opsManifest, views: [][]byte{withoutMarker},
 			wantError: "must carry data-kite-ui"},
 		{name: "plugin repository claims a bundled app", source: "builtin", manifest: pluginJSON, views: [][]byte{view},
-			wantError: "bundled app must be the ops package"},
+			wantError: "bundled app must be a listed package"},
 		{name: "plugin repository claims bundled core tools", source: "builtin", manifest: kiteUses, views: [][]byte{view},
-			wantError: "bundled app must be the ops package"},
+			wantError: "bundled app must be a listed package"},
 		{name: "core tools in an official app", source: "official", manifest: kiteUses, views: [][]byte{view},
 			wantError: "only for bundled apps"},
 		{name: "external script", source: "official", manifest: pluginJSON, views: [][]byte{external}, wantError: "app view main"},
@@ -207,11 +207,14 @@ func TestFetchCoreRegistersBundledOps(t *testing.T) {
 	for _, tc := range []struct {
 		name, tag, wantError string
 		info, release, pkg   []byte
+		apps                 string // core-apps.json, when not the fixture's
 	}{
 		{name: "digest mismatch", tag: "v0.51.0", info: listing("v0.51.0", false, false, all...),
 			release: published(nil, "ops"), pkg: body, wantError: "sha256 does not match"},
 		{name: "another plugin", tag: "v0.51.0", info: listing("v0.51.0", false, false, all...),
 			release: published(body, "quill"), pkg: body, wantError: "must describe the ops package"},
+		{name: "a second listed app the release lacks", tag: "v0.51.0", info: listing("v0.51.0", false, false, all...),
+			release: published(body, "ops"), pkg: body, apps: `["delivery","ops"]`, wantError: "does not list delivery-release.json"},
 		{name: "not a release tag", tag: "main", wantError: "invalid core release tag"},
 		{name: "release candidate tag", tag: "v0.51.0-rc1", wantError: "invalid core release tag"},
 		{name: "draft release", tag: "v0.51.0", info: listing("v0.51.0", true, false, all...),
@@ -227,6 +230,9 @@ func TestFetchCoreRegistersBundledOps(t *testing.T) {
 			bad := serve(tc.info, tc.release, tc.pkg)
 			defer bad.Close()
 			root, _ := fixture(t)
+			if tc.apps != "" {
+				writeFixture(t, filepath.Join(root, "core-apps.json"), []byte(tc.apps))
+			}
 			err := newPackageFetcher(bad.URL).fetchCore(root, tc.tag)
 			if err == nil || !strings.Contains(err.Error(), tc.wantError) {
 				t.Fatalf("fetch-core error = %v, want %q", err, tc.wantError)

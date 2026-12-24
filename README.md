@@ -11,24 +11,27 @@ third-party plugin, use its package address in Kite on your computer.
 | --- | --- |
 | `releases/<name>/<version>/` | The original `release.json` and `plugin.json` from the plugin's GitHub Release. The release file pins the manifest's SHA-256. |
 | `builtin/<name>/` | `plugin.json`, `skills/`, `mcp.json` with public product MCP endpoints, and `editions.json` containing a subset of `personal`, `cloud`, and `team`. |
+| `core-apps.json` | The names of the bundled apps that core releases carry. |
 | `revoked.json` | An array of entries with `name`, `versions`, and `reason`. |
 | `keys/<keyId>.json` | The Ed25519 public key selected by the signature's `keyId`. See [the key format](keys/README.md). |
 
 Two kinds of bundled plugins live here. Configuration plugins sit in
 `builtin/<name>/`: they ship `plugin.json`, Skills and public MCP endpoints, and
-have no package. The bundled `ops` app is a signed package built by the core
-release, so it is registered like a release instead: `releases/ops/<version>/`
-holds its `release.json` (`"source": "builtin"`, `"origin": "core-release"` and the
-core `coreTag`) and `plugin.json`. Only `ops` may come from a core release. The
-publication workflow creates this entry with `indextool fetch-core --tag <tag>`
-when the `PLUGIN_CORE_RELEASE_TAG` variable of the `plugin-release` environment
-names the core release tag (strictly `vX.Y.Z`). The repository is fixed to
-`lumenlanai/kite`. The tool reads the release by tag through the GitHub API, refuses a
-draft, and fetches only `ops-release.json` and the packages that release lists. A
-pre-release is accepted, because the ops package is signed into the directory before the
-core release becomes official. It checks the package digest and the manifest digest, and the
-entry is signed with the rest of the directory. Keep the variable set, because a directory published
-without it no longer lists `ops`.
+have no package. Bundled apps are signed packages built by the core release, so
+they are registered like releases instead: `releases/<name>/<version>/` holds
+`release.json` (`"source": "builtin"`, `"origin": "core-release"` and the core
+`coreTag`) and `plugin.json`. Only the names in `core-apps.json` may come from a
+core release. The publication workflow creates these entries with
+`indextool fetch-core --tag <tag>` when the `PLUGIN_CORE_RELEASE_TAG` variable of
+the `plugin-release` environment names the core release tag (strictly `vX.Y.Z`).
+The repository is fixed to `lumenlanai/kite`. The tool reads the release by tag
+through the GitHub API, refuses a draft, and for each listed app fetches only
+`<name>-release.json` and the packages that release lists; a release that lacks a
+listed app is refused. A pre-release is accepted, because the apps are signed into
+the directory before the core release becomes official. It checks the package
+digest and the manifest digest, and the entries are signed with the rest of the
+directory. Keep the variable set, because a directory published without it no
+longer lists the bundled apps.
 
 ### Releases on newer plugin protocols
 
@@ -56,8 +59,8 @@ For every added release, `indextool check-packages` downloads each platform pack
 package must carry the registered `plugin.json` byte for byte, and no entry that is read (the
 manifest, `mcp.json`, a view) may appear twice in the archive. Apps (plugins with an `app`
 section) get more: all platforms carry byte-identical view files that pass the contract suite's
-app checks. Only the `ops` package taken from a core release may be a bundled app (`"source":
-"builtin"`); its views must be built with the Kite app UI library, so the root element of each
+app checks. Only a package listed in `core-apps.json` and taken from a core release may be a
+bundled app (`"source": "builtin"`); its views must be built with the Kite app UI library, so the root element of each
 view carries `data-kite-ui`. A manual run of the publication workflow is a rehearsal that stops
 before signing and uploading.
 

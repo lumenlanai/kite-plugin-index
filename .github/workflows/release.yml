@@ -26,12 +26,12 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - name: Register the bundled ops package from the core release
+      - name: Register the bundled apps from the core release
         env:
           PLUGIN_CORE_RELEASE_TAG: ${{ vars.PLUGIN_CORE_RELEASE_TAG }}
         run: |
-          # The core repository release that carries the ops package. Keep it set: a directory
-          # published without it no longer lists ops.
+          # The core repository release that carries the bundled apps. Keep it set: a directory
+          # published without it no longer lists them.
           if [ -n "$PLUGIN_CORE_RELEASE_TAG" ]; then
             go run ./cmd/indextool fetch-core --tag "$PLUGIN_CORE_RELEASE_TAG"
           fi

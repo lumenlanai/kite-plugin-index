@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -47,7 +48,6 @@ type releaseSource struct {
 const (
 	originCoreRelease = "core-release"
 	coreRepository    = "lumenlanai/kite"
-	coreReleasePlugin = "ops"
 )
 
 var coreTagPattern = regexp.MustCompile(`^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
@@ -75,6 +75,26 @@ type builtinEntry struct {
 type builtinSource struct {
 	Entry    builtinEntry
 	Identity reservedName
+}
+
+// coreApps reads core-apps.json, the bundled apps that core releases carry. Only a name listed
+// there may come from a core release.
+func coreApps(root string) ([]string, error) {
+	names, err := readJSON[[]string](filepath.Join(root, "core-apps.json"))
+	if err != nil {
+		return nil, err
+	}
+	seen := make(map[string]bool)
+	for _, name := range names {
+		if !namePattern.MatchString(name) || seen[name] {
+			return nil, fmt.Errorf("core-apps.json: invalid or duplicate name %q", name)
+		}
+		seen[name] = true
+	}
+	if len(names) == 0 {
+		return nil, fmt.Errorf("core-apps.json must list at least one app")
+	}
+	return names, nil
 }
 
 func loadSources(root string) ([]releaseSource, []builtinSource, error) {
@@ -107,10 +127,9 @@ func loadSources(root string) ([]releaseSource, []builtinSource, error) {
 			if !validVersion(version) {
 				return nil, nil, fmt.Errorf("invalid release version %s/%s", name, version)
 			}
-			dir := filepath.Join(releaseDir, name, version)
-			release, err := readRelease(dir, name, version)
+			release, err := readRelease(root, name, version)
 			if err != nil {
-				return nil, nil, fmt.Errorf("%s: %w", dir, err)
+				return nil, nil, fmt.Errorf("%s: %w", filepath.Join(releaseDir, name, version), err)
 			}
 			releases = append(releases, release)
 		}
@@ -151,7 +170,8 @@ func sourceDirs(path string) ([]string, error) {
 	return dirs, nil
 }
 
-func readRelease(dir, name, version string) (releaseSource, error) {
+func readRelease(root, name, version string) (releaseSource, error) {
+	dir := filepath.Join(root, "releases", name, version)
 	releasePath := filepath.Join(dir, "release.json")
 	data, err := os.ReadFile(releasePath)
 	if err != nil {
@@ -192,15 +212,18 @@ func readRelease(dir, name, version string) (releaseSource, error) {
 		!protocolPattern.MatchString(release.Protocol) || len(release.Artifacts) == 0 {
 		return releaseSource{}, fmt.Errorf("invalid release.json source, protocol or artifacts")
 	}
-	switch {
-	case release.Origin == "" && release.CoreTag == "":
-	case release.Origin == originCoreRelease && coreTagPattern.MatchString(release.CoreTag) &&
-		name == coreReleasePlugin && release.Source == "builtin":
-	default:
-		return releaseSource{}, fmt.Errorf("invalid release.json origin: only the bundled %s package may come from a core release", coreReleasePlugin)
+	if release.Origin != "" || release.CoreTag != "" {
+		apps, err := coreApps(root)
+		if err != nil {
+			return releaseSource{}, err
+		}
+		if release.Origin != originCoreRelease || !coreTagPattern.MatchString(release.CoreTag) ||
+			!slices.Contains(apps, name) || release.Source != "builtin" {
+			return releaseSource{}, fmt.Errorf("invalid release.json origin: only a bundled app listed in core-apps.json may come from a core release")
+		}
 	}
-	if release.Source == "builtin" && hasApp(manifest) && !(release.Origin == originCoreRelease && name == coreReleasePlugin) {
-		return releaseSource{}, fmt.Errorf("a bundled app must be the %s package taken from a core release", coreReleasePlugin)
+	if release.Source == "builtin" && hasApp(manifest) && release.Origin != originCoreRelease {
+		return releaseSource{}, fmt.Errorf("a bundled app must be a listed package taken from a core release")
 	}
 	platforms := make(map[string]bool)
 	for _, artifact := range release.Artifacts {

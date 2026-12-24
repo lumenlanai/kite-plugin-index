@@ -28,15 +28,20 @@ func (r coreReleaseInfo) lists(name string) bool {
 	return slices.ContainsFunc(r.Assets, func(asset coreAsset) bool { return asset.Name == name })
 }
 
-// fetchCore registers the bundled ops package from a core repository release. The repository is
-// fixed. The release is read by tag through the API and must not be a draft; a pre-release is accepted
-// because the ops package is signed into the directory before the core release turns official. Only
-// the assets that release lists are fetched: ops-release.json and the packages it names. Both digests
-// are checked against the unsigned release file, then releases/ops/<version>/ is written as a bundled
-// release that remembers where it came from. Signing happens later, when the directory is published.
+// fetchCore registers the bundled app packages from a core repository release, one for each name in
+// core-apps.json. The repository is fixed. The release is read by tag through the API and must not be
+// a draft; a pre-release is accepted because the apps are signed into the directory before the core
+// release turns official. Only the assets that release lists are fetched: <name>-release.json and the
+// packages it names. Both digests are checked against the unsigned release file, then
+// releases/<name>/<version>/ is written as a bundled release that remembers where it came from.
+// Signing happens later, when the directory is published.
 func (f packageFetcher) fetchCore(root, tag string) error {
 	if !coreTagPattern.MatchString(tag) {
 		return fmt.Errorf("invalid core release tag %q", tag)
+	}
+	apps, err := coreApps(root)
+	if err != nil {
+		return err
 	}
 	var info coreReleaseInfo
 	if err := f.getJSON(f.apiURL+"/repos/"+coreRepository+"/releases/tags/"+tag, &info); err != nil {
@@ -45,13 +50,23 @@ func (f packageFetcher) fetchCore(root, tag string) error {
 	if info.TagName != tag || info.Draft {
 		return fmt.Errorf("core release %s is not a published release of that tag", tag)
 	}
-	if !info.lists("ops-release.json") {
-		return fmt.Errorf("core release %s does not list ops-release.json", tag)
+	for _, name := range apps {
+		if err := f.fetchCoreApp(root, info, name); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (f packageFetcher) fetchCoreApp(root string, info coreReleaseInfo, name string) error {
+	tag, releaseFile := info.TagName, name+"-release.json"
+	if !info.lists(releaseFile) {
+		return fmt.Errorf("core release %s does not list %s", tag, releaseFile)
 	}
 	source := releaseSource{Origin: originCoreRelease, CoreTag: tag}
-	raw, err := f.download(source.packageAddress(f.baseURL, "ops-release.json"), "")
+	raw, err := f.download(source.packageAddress(f.baseURL, releaseFile), "")
 	if err != nil {
-		return fmt.Errorf("ops-release.json: %w", err)
+		return fmt.Errorf("%s: %w", releaseFile, err)
 	}
 	var fields map[string]json.RawMessage
 	var release struct {
@@ -61,10 +76,10 @@ func (f packageFetcher) fetchCore(root, tag string) error {
 		Artifacts      []artifact `json:"artifacts"`
 	}
 	if err := json.Unmarshal(raw, &fields); err != nil || json.Unmarshal(raw, &release) != nil {
-		return fmt.Errorf("ops-release.json: invalid JSON")
+		return fmt.Errorf("%s: invalid JSON", releaseFile)
 	}
-	if release.Name != coreReleasePlugin || !validVersion(release.Version) || len(release.Artifacts) == 0 {
-		return fmt.Errorf("ops-release.json must describe the %s package with at least one artifact", coreReleasePlugin)
+	if release.Name != name || !validVersion(release.Version) || len(release.Artifacts) == 0 {
+		return fmt.Errorf("%s must describe the %s package with at least one artifact", releaseFile, name)
 	}
 	var manifestBody []byte
 	for _, artifact := range release.Artifacts {
@@ -113,7 +128,7 @@ func (f packageFetcher) fetchCore(root, tag string) error {
 			return err
 		}
 	}
-	if _, err := readRelease(dir, release.Name, release.Version); err != nil {
+	if _, err := readRelease(root, release.Name, release.Version); err != nil {
 		return fmt.Errorf("%s: %w", dir, err)
 	}
 	return nil

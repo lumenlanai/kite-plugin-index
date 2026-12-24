@@ -10,18 +10,20 @@
 | --- | --- |
 | `releases/<name>/<version>/` | 插件 GitHub Release 中的 `release.json` 和 `plugin.json` 原文。发布文件记录清单的 SHA-256。 |
 | `builtin/<name>/` | `plugin.json`、`skills/`、只包含产品公开 MCP 地址的 `mcp.json`，以及 `editions.json`，其内容为 `personal`、`cloud`、`team` 的子集。 |
+| `core-apps.json` | 核心发布里携带的自带应用名单。 |
 | `revoked.json` | 由包含 `name`、`versions` 和 `reason` 的对象组成的数组。 |
 | `keys/<keyId>.json` | 按签名中的 `keyId` 选择的 Ed25519 公钥。见[公钥格式](keys/README.md)。 |
 
 这里有两类自带插件。配置类自带插件放在 `builtin/<name>/`：只有 `plugin.json`、Skill
-和公开 MCP 地址，没有安装包。自带的「运维」应用是核心发版时打出的、需要签名的包，
-所以按发布版本的方式登记：`releases/ops/<version>/` 里放它的 `release.json`
+和公开 MCP 地址，没有安装包。自带应用是核心发版时打出的、需要签名的包，
+所以按发布版本的方式登记：`releases/<name>/<version>/` 里放它的 `release.json`
 （`"source": "builtin"`、`"origin": "core-release"` 和核心的 `coreTag`）与 `plugin.json`。
-只有 `ops` 可以取自核心的发布。发版工作流在 `plugin-release` 环境的变量
+只有 `core-apps.json` 列出的名称可以取自核心的发布。发版工作流在 `plugin-release` 环境的变量
 `PLUGIN_CORE_RELEASE_TAG` 写了核心发布标签（只认 `vX.Y.Z`）时，用 `indextool fetch-core --tag <标签>`
-生成这个条目。仓库固定为 `lumenlanai/kite`；工具经 GitHub API 按标签读这次发布，草稿一律拒，
-只取这次发布列出的 `ops-release.json` 与安装包。预发布不拒，因为 ops 包要在核心正式发布之前
-签进目录。核对安装包摘要与清单摘要后，条目与目录一起签名。这个变量要一直保留，否则之后发布的目录里就没有 `ops` 了。
+生成这些条目。仓库固定为 `lumenlanai/kite`；工具经 GitHub API 按标签读这次发布，草稿一律拒，
+每个应用只取这次发布列出的 `<name>-release.json` 与安装包，缺了名单里任何一个应用就整体拒绝。
+预发布不拒，因为应用包要在核心正式发布之前签进目录。核对安装包摘要与清单摘要后，条目与目录一起签名。
+这个变量要一直保留，否则之后发布的目录里就没有自带应用了。
 
 ### 较新插件协议的版本
 
@@ -41,7 +43,7 @@
 
 对每个新增版本，`indextool check-packages` 把各平台安装包各下载一次。每个包里的 `plugin.json`
 必须与登记的逐字节一致，被读取的条目（清单、`mcp.json`、视图）在压缩包里不得出现两次。带 `app`
-段的应用还要：各平台的视图文件逐字节一致并通过契约测试的应用检查。只有取自核心发布的 `ops`
+段的应用还要：各平台的视图文件逐字节一致并通过契约测试的应用检查。只有 `core-apps.json` 列出、且取自核心发布的
 包可以作为自带应用（`"source": "builtin"`），它的视图必须用云鸢应用界面样式库构建，即每个视图的
 根元素带 `data-kite-ui`。手动运行发版工作流是演练，会在签名和上传之前停下。
 

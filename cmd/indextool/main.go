@@ -35,7 +35,7 @@ func run(args []string) error {
 	case "check-immutable":
 		flags.StringVar(&prev, "prev", "", "previous directory")
 	case "fetch-core":
-		flags.StringVar(&tag, "tag", "", "core release tag that carries the ops package")
+		flags.StringVar(&tag, "tag", "", "core release tag that carries the bundled app packages")
 	case "check-icons", "check-apps", "check-packages":
 		flags.BoolVar(&first, "first", false, "check all releases")
 		flags.StringVar(&prev, "prev", "", "previous directory")
