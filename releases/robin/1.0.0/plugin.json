@@ -1,0 +1,1215 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "author": {
+    "name": "Lumenlan"
+  },
+  "description": "See where each project stands. Your agent can read and update milestones, requirements and their evidence, and what is waiting for you.",
+  "extensions": {
+    "com.lumenlan.kite": {
+      "category": "product",
+      "connect": {
+        "methods": [
+          {
+            "delivery": {
+              "hosts": [
+                "mcp.lumenlan.com"
+              ],
+              "mode": "proxy"
+            },
+            "id": "signin",
+            "label": {
+              "en": "Sign in with Lumenlan",
+              "zh": "登录灵澜账号"
+            },
+            "oauth": {
+              "discover": true,
+              "scopes": [
+                {
+                  "label": {
+                    "en": "Read and update your Robin projects",
+                    "zh": "读取和更新你的知更项目"
+                  },
+                  "name": "robin:mcp"
+                }
+              ]
+            },
+            "type": "oauth"
+          }
+        ],
+        "site": {
+          "id": "lumenlan",
+          "name": {
+            "en": "Lumenlan account",
+            "zh": "灵澜账号"
+          }
+        }
+      },
+      "description": {
+        "en": "See where each project stands. Your agent can read and update milestones, requirements and their evidence, and what is waiting for you.",
+        "zh": "随时看清每个项目走到哪一步：里程碑、要达成的要求和证据、等你拍板的事，智能体都能读取和更新。"
+      },
+      "displayName": {
+        "en": "Robin",
+        "zh": "知更"
+      },
+      "forwards": {
+        "main": {
+          "argumentsField": "arguments",
+          "nameField": "name",
+          "tool": "call_tool"
+        }
+      },
+      "protocol": "1.3",
+      "toolPrefix": "robin",
+      "tools": {
+        "accept_proposal": {
+          "argumentNames": {
+            "rationale": {
+              "en": "Reason",
+              "zh": "理由"
+            }
+          },
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "acceptance": {
+                "description": "可选。新条目的验收标准。关闭判据与计划条目的验收标准必须能由智能体自闭合,并且止于开发:判据止于合入发布线与按发布流程投产成功(发布回执);投产后读回、生产探针、观察期与等待条件、其它产品发版、真机与用户验收归巡枝,不写进知更,也不引用巡枝结论来卡关闭。能写的是测试、CI、合入发布线、按发布流程投产成功并附发布回执。用户验收归巡枝。规则分三层:硬拦明确的人做闭合,返回 criterion_needs_agent_closable;硬拦越过开发边界的写法,返回 invalid_params 与 reason=criterion_belongs_to_flicker;可疑的判断动作没有闭合结论时写入成功,warnings 返回 agent_closable_suspect。硬拦验收、签收、签字、签署、拍板、给出结论、认可、批准通过或 sign off/give a verdict,以及验收含义的 accept(能/可以/can 不豁免);确认/验证/检查/测试/试用/审阅后给出无误、没问题、通过等结论,或把人的动作作为标记达成/关闭条件,也硬拦。没有后续结论或关闭条件的裸批准/approve/确认,仅在直接指向本轮改动、发布、版本、里程碑、结果、修复时硬拦;付款、待审批请求等普通产品操作放行。描述产品结果属于合规,产品对象不限白名单;本轮/这一轮等词不单独触发拒绝。合规例:用户可以试用新功能;Users can try the new editor;按发布流程投产成功,发布回执入档。违规例:用户验收;用户可以确认问题已解决;生产探针读回已装版本。警告例:用户需要试用新功能。收到警告时检查它是否依赖人判断:若是,改为测试、CI、合入发布线或发布回执这类开发事实,或移交巡枝;若只是产品能力,明确写出可观察的产品行为与自动核实方法,不要反复原样重试。已有记录只豁免决策卡中的确认/授权。",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "description": "编号,如 AC-1。",
+                      "type": "string"
+                    },
+                    "text": {
+                      "description": "验收标准文本。须智能体自闭合。",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "text"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "expectedVersion": {
+                "description": "必填。读取到的提议 version,必须大于 0。",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "milestoneId": {
+                "description": "排进哪个里程碑,从 robin_list_milestones 取得。",
+                "type": "string"
+              },
+              "projectId": {
+                "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+                "type": "string"
+              },
+              "proposalId": {
+                "description": "提议标识,从 robin_list_proposals 取得。",
+                "type": "string"
+              },
+              "rationale": {
+                "description": "可选。为什么收下;记入裁决记录。",
+                "type": "string"
+              }
+            },
+            "required": [
+              "proposalId",
+              "expectedVersion",
+              "milestoneId"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "en": "Accept a proposal into a milestone",
+            "zh": "采纳提议并排进里程碑"
+          },
+          "server": "main",
+          "subject": {
+            "path": "items[id={proposalId}].title",
+            "tool": "list_proposals"
+          },
+          "upstream": "robin_accept_proposal"
+        },
+        "add_criterion": {
+          "argumentNames": {
+            "code": {
+              "en": "Requirement code",
+              "zh": "要求编号"
+            },
+            "text": {
+              "en": "Requirement",
+              "zh": "要求内容"
+            }
+          },
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "description": "判据编号,如 C1。",
+                "type": "string"
+              },
+              "expectedVersion": {
+                "description": "必填。读取到的里程碑 version,必须大于 0。",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "milestoneId": {
+                "description": "里程碑标识,从 robin_list_milestones 取得。",
+                "type": "string"
+              },
+              "position": {
+                "additionalProperties": false,
+                "description": "可选。新判据的位置;before 与 after 最多给一个。",
+                "properties": {
+                  "after": {
+                    "description": "落在这条判据之后。",
+                    "type": "string"
+                  },
+                  "before": {
+                    "description": "落在这条判据之前。",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "projectId": {
+                "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+                "type": "string"
+              },
+              "text": {
+                "description": "判据文本。须智能体自闭合;规则与例子见 robin_draft_milestone 的判据数组字段说明。",
+                "type": "string"
+              }
+            },
+            "required": [
+              "milestoneId",
+              "expectedVersion",
+              "code",
+              "text"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "en": "Add a requirement",
+            "zh": "添加一条要求"
+          },
+          "risk": "write",
+          "server": "main",
+          "upstream": "robin_add_criterion"
+        },
+        "confirm_criterion": {
+          "argumentNames": {
+            "code": {
+              "en": "Requirement code",
+              "zh": "要求编号"
+            },
+            "evidenceRef": {
+              "en": "Evidence",
+              "zh": "证据链接"
+            }
+          },
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "description": "判据编号,如 C1。",
+                "type": "string"
+              },
+              "evidenceRef": {
+                "description": "证据引用,如 github:lumenlanai/robin#390 或 CI 运行链接;不要贴证据正文。",
+                "type": "string"
+              },
+              "expectedVersion": {
+                "description": "必填。读取到的里程碑 version,必须大于 0。",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "milestoneId": {
+                "description": "里程碑标识,从 robin_list_milestones 取得。",
+                "type": "string"
+              },
+              "projectId": {
+                "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+                "type": "string"
+              }
+            },
+            "required": [
+              "milestoneId",
+              "expectedVersion",
+              "code",
+              "evidenceRef"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "en": "Mark a requirement as met, with evidence",
+            "zh": "附上证据，把要求标为达成"
+          },
+          "risk": "write",
+          "server": "main",
+          "upstream": "robin_confirm_criterion"
+        },
+        "create_proposal": {
+          "argumentNames": {
+            "basis": {
+              "en": "Basis",
+              "zh": "依据"
+            },
+            "impact": {
+              "en": "Impact",
+              "zh": "影响"
+            },
+            "severity": {
+              "en": "Severity",
+              "zh": "严重程度"
+            },
+            "suggestedAction": {
+              "en": "Suggested action",
+              "zh": "建议做法"
+            },
+            "title": {
+              "en": "Title",
+              "zh": "标题"
+            }
+          },
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "basis": {
+                "description": "可选。判断依据或复现步骤——凭什么说这是个问题。",
+                "type": "string"
+              },
+              "idemKey": {
+                "description": "幂等键。同一件事重复提交时给同一个值。",
+                "type": "string"
+              },
+              "impact": {
+                "description": "可选。影响范围。",
+                "type": "string"
+              },
+              "projectId": {
+                "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+                "type": "string"
+              },
+              "severity": {
+                "description": "可选。严重度,默认 medium。",
+                "enum": [
+                  "info",
+                  "low",
+                  "medium",
+                  "high",
+                  "critical"
+                ],
+                "type": "string"
+              },
+              "sourceRef": {
+                "additionalProperties": false,
+                "description": "来源。无来源拒收。",
+                "properties": {
+                  "evidence": {
+                    "description": "证据引用,至少一条。鹿灯证据必须带 version——不记版本的引用等于没有引用。",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "description": "证据类型,如 deerlight / github / ci / log。",
+                          "type": "string"
+                        },
+                        "locator": {
+                          "description": "定位串:文档标识、PR 链接、构建号等。",
+                          "type": "string"
+                        },
+                        "version": {
+                          "description": "可选,鹿灯证据必填。",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "locator"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "run": {
+                    "description": "产出这个判断的那次运行 / 验证的标识。",
+                    "type": "string"
+                  },
+                  "version": {
+                    "description": "可选。被判断对象的版本(commit / tag / 构建号)。",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "run",
+                  "evidence"
+                ],
+                "type": "object"
+              },
+              "suggestedAction": {
+                "description": "可选。建议动作。它是建议,采纳与否由人裁决。",
+                "type": "string"
+              },
+              "title": {
+                "description": "一句话说清是什么事。",
+                "type": "string"
+              }
+            },
+            "required": [
+              "title",
+              "idemKey",
+              "sourceRef"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "en": "Submit a proposal",
+            "zh": "提出一条建议"
+          },
+          "risk": "write",
+          "server": "main",
+          "upstream": "robin_create_proposal"
+        },
+        "draft_milestone": {
+          "argumentNames": {
+            "goal": {
+              "en": "Goal",
+              "zh": "目标"
+            },
+            "name": {
+              "en": "Milestone name",
+              "zh": "里程碑名称"
+            },
+            "seq": {
+              "en": "Order",
+              "zh": "排序"
+            }
+          },
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "closeCriteria": {
+                "description": "关闭判据与计划条目的验收标准必须能由智能体自闭合,并且止于开发:判据止于合入发布线与按发布流程投产成功(发布回执);投产后读回、生产探针、观察期与等待条件、其它产品发版、真机与用户验收归巡枝,不写进知更,也不引用巡枝结论来卡关闭。能写的是测试、CI、合入发布线、按发布流程投产成功并附发布回执。用户验收归巡枝。规则分三层:硬拦明确的人做闭合,返回 criterion_needs_agent_closable;硬拦越过开发边界的写法,返回 invalid_params 与 reason=criterion_belongs_to_flicker;可疑的判断动作没有闭合结论时写入成功,warnings 返回 agent_closable_suspect。硬拦验收、签收、签字、签署、拍板、给出结论、认可、批准通过或 sign off/give a verdict,以及验收含义的 accept(能/可以/can 不豁免);确认/验证/检查/测试/试用/审阅后给出无误、没问题、通过等结论,或把人的动作作为标记达成/关闭条件,也硬拦。没有后续结论或关闭条件的裸批准/approve/确认,仅在直接指向本轮改动、发布、版本、里程碑、结果、修复时硬拦;付款、待审批请求等普通产品操作放行。描述产品结果属于合规,产品对象不限白名单;本轮/这一轮等词不单独触发拒绝。合规例:用户可以试用新功能;Users can try the new editor;按发布流程投产成功,发布回执入档。违规例:用户验收;用户可以确认问题已解决;生产探针读回已装版本。警告例:用户需要试用新功能。收到警告时检查它是否依赖人判断:若是,改为测试、CI、合入发布线或发布回执这类开发事实,或移交巡枝;若只是产品能力,明确写出可观察的产品行为与自动核实方法,不要反复原样重试。已有记录只豁免决策卡中的确认/授权。每条带编号与文本。不给判据的里程碑只能靠「感觉做完了」关闭——那正是这个字段要挡的事。",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "description": "编号,如 C1。",
+                      "type": "string"
+                    },
+                    "text": {
+                      "description": "判据文本。须智能体自闭合;规则与例子见所属判据数组字段说明。",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "text"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "goal": {
+                "description": "可选。一句话说清这一段路要拿到什么。",
+                "type": "string"
+              },
+              "name": {
+                "description": "里程碑名称。用「这一步要拿到什么」来命名,不要用「第二阶段」。",
+                "type": "string"
+              },
+              "parentMilestoneId": {
+                "description": "可选。父里程碑标识;补丁/衍生里程碑用它归入共同目标的基线里程碑。",
+                "type": "string"
+              },
+              "projectId": {
+                "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+                "type": "string"
+              },
+              "seq": {
+                "description": "可选。路线图上的排序位,越小越靠前,默认 0。",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "en": "Draft a milestone",
+            "zh": "起草里程碑"
+          },
+          "risk": "write",
+          "server": "main",
+          "upstream": "robin_draft_milestone"
+        },
+        "draft_plan_item": {
+          "argumentNames": {
+            "detail": {
+              "en": "Details",
+              "zh": "说明"
+            },
+            "title": {
+              "en": "Title",
+              "zh": "标题"
+            }
+          },
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "acceptance": {
+                "description": "关闭判据与计划条目的验收标准必须能由智能体自闭合,并且止于开发:判据止于合入发布线与按发布流程投产成功(发布回执);投产后读回、生产探针、观察期与等待条件、其它产品发版、真机与用户验收归巡枝,不写进知更,也不引用巡枝结论来卡关闭。能写的是测试、CI、合入发布线、按发布流程投产成功并附发布回执。用户验收归巡枝。规则分三层:硬拦明确的人做闭合,返回 criterion_needs_agent_closable;硬拦越过开发边界的写法,返回 invalid_params 与 reason=criterion_belongs_to_flicker;可疑的判断动作没有闭合结论时写入成功,warnings 返回 agent_closable_suspect。硬拦验收、签收、签字、签署、拍板、给出结论、认可、批准通过或 sign off/give a verdict,以及验收含义的 accept(能/可以/can 不豁免);确认/验证/检查/测试/试用/审阅后给出无误、没问题、通过等结论,或把人的动作作为标记达成/关闭条件,也硬拦。没有后续结论或关闭条件的裸批准/approve/确认,仅在直接指向本轮改动、发布、版本、里程碑、结果、修复时硬拦;付款、待审批请求等普通产品操作放行。描述产品结果属于合规,产品对象不限白名单;本轮/这一轮等词不单独触发拒绝。合规例:用户可以试用新功能;Users can try the new editor;按发布流程投产成功,发布回执入档。违规例:用户验收;用户可以确认问题已解决;生产探针读回已装版本。警告例:用户需要试用新功能。收到警告时检查它是否依赖人判断:若是,改为测试、CI、合入发布线或发布回执这类开发事实,或移交巡枝;若只是产品能力,明确写出可观察的产品行为与自动核实方法,不要反复原样重试。已有记录只豁免决策卡中的确认/授权。每条带编号与文本,编号会贯穿测试与 PR 用于追溯。",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "description": "编号,如 AC-1。",
+                      "type": "string"
+                    },
+                    "text": {
+                      "description": "判据文本。须智能体自闭合;规则与例子见所属判据数组字段说明。",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "text"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "dependsOn": {
+                "description": "可选。依赖的前置条目标识。",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "detail": {
+                "description": "可选。展开说明。",
+                "type": "string"
+              },
+              "milestoneId": {
+                "description": "归属的里程碑,从 robin_list_milestones 取得。",
+                "type": "string"
+              },
+              "origin": {
+                "additionalProperties": false,
+                "description": "出处。无出处不落项;鹿灯事实使用 deerlight,并在 ref 中保留文档标识与版本。",
+                "properties": {
+                  "kind": {
+                    "description": "出处类型;必须使用这里声明的稳定词表,不需要先读取样例猜值。",
+                    "enum": [
+                      "user",
+                      "methodology",
+                      "github",
+                      "deerlight",
+                      "xunzhi",
+                      "external"
+                    ],
+                    "type": "string"
+                  },
+                  "ref": {
+                    "description": "出处引用:鹿灯文档、提议标识、issue 链接等。",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "ref"
+                ],
+                "type": "object"
+              },
+              "projectId": {
+                "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+                "type": "string"
+              },
+              "title": {
+                "description": "一句话说清要干什么。",
+                "type": "string"
+              }
+            },
+            "required": [
+              "milestoneId",
+              "title",
+              "origin"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "en": "Add a plan item",
+            "zh": "添加计划条目"
+          },
+          "risk": "write",
+          "server": "main",
+          "upstream": "robin_draft_plan_item"
+        },
+        "get_board": {
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "limit": {
+                "description": "可选。返回的条目数,默认 50,上限 200。counts 不受它影响,始终是全量。",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "projectId": {
+                "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "label": {
+            "en": "See what needs attention",
+            "zh": "查看等人处理的事项"
+          },
+          "risk": "read",
+          "server": "main",
+          "upstream": "robin_get_board"
+        },
+        "get_milestone": {
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "milestoneId": {
+                "description": "里程碑标识,从 robin_list_milestones 取得。",
+                "type": "string"
+              },
+              "projectId": {
+                "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+                "type": "string"
+              }
+            },
+            "required": [
+              "milestoneId"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "en": "View a milestone and its requirements",
+            "zh": "查看里程碑和它的要求"
+          },
+          "risk": "read",
+          "server": "main",
+          "upstream": "robin_get_milestone"
+        },
+        "get_project": {
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "projectId": {
+                "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "label": {
+            "en": "View project progress",
+            "zh": "查看项目进展"
+          },
+          "risk": "read",
+          "server": "main",
+          "upstream": "robin_get_project"
+        },
+        "list_milestones": {
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "limit": {
+                "description": "可选。单页条数,默认 50,上限 200。",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "offset": {
+                "description": "可选。跳过的条数,默认 0。配合 total 翻页。",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "parentMilestoneId": {
+                "description": "可选。只看挂在这个里程碑下的子里程碑。",
+                "type": "string"
+              },
+              "projectId": {
+                "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+                "type": "string"
+              },
+              "query": {
+                "description": "可选。名称或目标里的关键词,大小写不敏感,不超过 100 个字。",
+                "type": "string"
+              },
+              "status": {
+                "description": "可选。按状态筛选;省略则全部返回。",
+                "enum": [
+                  "planned",
+                  "active",
+                  "suspended",
+                  "closed",
+                  "abandoned"
+                ],
+                "type": "string"
+              },
+              "view": {
+                "description": "可选。summary 只回浏览要的几项与判据计数;full 带全部判据正文与证据。省略时为 summary。",
+                "enum": [
+                  "summary",
+                  "full"
+                ],
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "label": {
+            "en": "List milestones",
+            "zh": "查看里程碑列表"
+          },
+          "risk": "read",
+          "server": "main",
+          "upstream": "robin_list_milestones"
+        },
+        "list_plan_items": {
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "limit": {
+                "description": "可选。单页条数,默认 50,上限 200。",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "milestoneId": {
+                "description": "可选。只看某个里程碑下的条目。",
+                "type": "string"
+              },
+              "offset": {
+                "description": "可选。跳过的条数,默认 0。配合 total 翻页。",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "projectId": {
+                "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+                "type": "string"
+              },
+              "status": {
+                "description": "可选。按状态筛选;省略则全部返回。",
+                "enum": [
+                  "todo",
+                  "in_progress",
+                  "blocked",
+                  "done",
+                  "dropped"
+                ],
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "label": {
+            "en": "List plan items",
+            "zh": "查看计划条目"
+          },
+          "risk": "read",
+          "server": "main",
+          "upstream": "robin_list_plan_items"
+        },
+        "list_projects": {
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "limit": {
+                "description": "可选。单页条数,默认 50,上限 200。",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "offset": {
+                "description": "可选。跳过的条数,默认 0。配合 total 翻页。",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "label": {
+            "en": "List projects",
+            "zh": "查看项目列表"
+          },
+          "risk": "read",
+          "role": "health",
+          "server": "main",
+          "upstream": "robin_list_projects"
+        },
+        "list_proposals": {
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "limit": {
+                "description": "可选。单页条数,默认 50,上限 200。",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "offset": {
+                "description": "可选。跳过的条数,默认 0。配合 total 翻页。",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "projectId": {
+                "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+                "type": "string"
+              },
+              "status": {
+                "description": "可选。按状态筛选;省略则全部返回。",
+                "enum": [
+                  "pending",
+                  "accepted",
+                  "rejected"
+                ],
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "label": {
+            "en": "List proposals",
+            "zh": "查看提议"
+          },
+          "risk": "read",
+          "server": "main",
+          "upstream": "robin_list_proposals"
+        },
+        "reject_proposal": {
+          "argumentNames": {
+            "rationale": {
+              "en": "Reason",
+              "zh": "理由"
+            }
+          },
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "expectedVersion": {
+                "description": "必填。读取到的提议 version,必须大于 0。",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "projectId": {
+                "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+                "type": "string"
+              },
+              "proposalId": {
+                "description": "提议标识,从 robin_list_proposals 取得。",
+                "type": "string"
+              },
+              "rationale": {
+                "description": "必填。为什么驳回。",
+                "type": "string"
+              }
+            },
+            "required": [
+              "proposalId",
+              "expectedVersion",
+              "rationale"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "en": "Reject a proposal",
+            "zh": "驳回提议"
+          },
+          "server": "main",
+          "subject": {
+            "path": "items[id={proposalId}].title",
+            "tool": "list_proposals"
+          },
+          "upstream": "robin_reject_proposal"
+        },
+        "remove_criterion": {
+          "argumentNames": {
+            "code": {
+              "en": "Requirement code",
+              "zh": "要求编号"
+            }
+          },
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "description": "判据编号,如 C1。",
+                "type": "string"
+              },
+              "expectedVersion": {
+                "description": "必填。读取到的里程碑 version,必须大于 0。",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "milestoneId": {
+                "description": "里程碑标识,从 robin_list_milestones 取得。",
+                "type": "string"
+              },
+              "projectId": {
+                "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+                "type": "string"
+              }
+            },
+            "required": [
+              "milestoneId",
+              "expectedVersion",
+              "code"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "en": "Delete a requirement",
+            "zh": "删除一条要求"
+          },
+          "server": "main",
+          "subject": {
+            "path": "closeCriteria[code={code}].text",
+            "tool": "get_milestone"
+          },
+          "upstream": "robin_remove_criterion"
+        },
+        "start_plan_item": {
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "expectedVersion": {
+                "description": "必填。读取到的条目 version,必须大于 0。",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "planItemId": {
+                "description": "要开工的计划条目标识,从 robin_list_plan_items 取得。",
+                "type": "string"
+              },
+              "projectId": {
+                "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+                "type": "string"
+              }
+            },
+            "required": [
+              "planItemId",
+              "expectedVersion"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "en": "Start work on a plan item",
+            "zh": "开始做一条计划"
+          },
+          "risk": "write",
+          "server": "main",
+          "upstream": "robin_start_plan_item"
+        },
+        "submit_acceptance_evidence": {
+          "argumentNames": {
+            "code": {
+              "en": "Requirement code",
+              "zh": "要求编号"
+            },
+            "evidenceRef": {
+              "en": "Evidence",
+              "zh": "证据链接"
+            }
+          },
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "description": "验收标准编号,如 AC-1。",
+                "type": "string"
+              },
+              "evidenceRef": {
+                "description": "证据引用,如 github:lumenlanai/robin#390 或 CI 运行链接;不要贴证据正文。",
+                "type": "string"
+              },
+              "expectedVersion": {
+                "description": "必填。读取到的条目 version,必须大于 0。",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "planItemId": {
+                "description": "计划条目标识,从 robin_list_plan_items 取得。",
+                "type": "string"
+              },
+              "projectId": {
+                "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+                "type": "string"
+              }
+            },
+            "required": [
+              "planItemId",
+              "expectedVersion",
+              "code",
+              "evidenceRef"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "en": "Submit evidence for a plan item",
+            "zh": "为计划条目提交完成证据"
+          },
+          "risk": "write",
+          "server": "main",
+          "upstream": "robin_submit_acceptance_evidence"
+        },
+        "transition_milestone": {
+          "argumentNames": {
+            "reason": {
+              "en": "Reason",
+              "zh": "原因"
+            },
+            "to": {
+              "en": "New status",
+              "zh": "改为状态"
+            }
+          },
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "expectedVersion": {
+                "description": "必填。读取到的里程碑 version,必须大于 0。",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "milestoneId": {
+                "description": "要迁移的里程碑标识,从 robin_list_milestones 取得。",
+                "type": "string"
+              },
+              "projectId": {
+                "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+                "type": "string"
+              },
+              "reason": {
+                "description": "挂起(to=suspended)与恢复(suspended→planned,to=planned)时必填:为什么暂时不做 / 为什么现在接着做,最长 500 字;其它迁移不要带。",
+                "type": "string"
+              },
+              "to": {
+                "description": "目标状态。",
+                "enum": [
+                  "active",
+                  "closed",
+                  "abandoned",
+                  "suspended",
+                  "planned"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "milestoneId",
+              "expectedVersion",
+              "to"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "en": "Start, pause or close a milestone",
+            "zh": "启动、搁置或关闭里程碑"
+          },
+          "risk": "write",
+          "server": "main",
+          "upstream": "robin_transition_milestone"
+        },
+        "update_criterion": {
+          "argumentNames": {
+            "code": {
+              "en": "Requirement code",
+              "zh": "要求编号"
+            },
+            "text": {
+              "en": "Requirement",
+              "zh": "要求内容"
+            }
+          },
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "clearHandoff": {
+                "description": "可选。已转交的判据改文字时必须带 true,会清掉转交。",
+                "type": "boolean"
+              },
+              "code": {
+                "description": "判据编号,如 C1。",
+                "type": "string"
+              },
+              "expectedVersion": {
+                "description": "必填。读取到的里程碑 version,必须大于 0。",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "handoff": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "description": "可选。设置转交;传 null 清除转交;不给则不动。",
+                    "properties": {
+                      "evidenceRef": {
+                        "description": "支持这次范围变更的证据引用。",
+                        "type": "string"
+                      },
+                      "reason": {
+                        "description": "为什么延期、变更或转交。",
+                        "type": "string"
+                      },
+                      "toMilestoneId": {
+                        "description": "同项目、seq 更后的 planned 或 active 里程碑标识。",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "toMilestoneId",
+                      "reason",
+                      "evidenceRef"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "可选。设置转交;传 null 清除转交;不给则不动。"
+              },
+              "milestoneId": {
+                "description": "里程碑标识,从 robin_list_milestones 取得。",
+                "type": "string"
+              },
+              "projectId": {
+                "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+                "type": "string"
+              },
+              "resetConfirmation": {
+                "description": "可选。已确认的判据改文字时必须带 true,会作废这次确认。",
+                "type": "boolean"
+              },
+              "text": {
+                "description": "可选。新的判据文本。须智能体自闭合。",
+                "type": "string"
+              }
+            },
+            "required": [
+              "milestoneId",
+              "expectedVersion",
+              "code"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "en": "Edit a requirement",
+            "zh": "修改一条要求"
+          },
+          "risk": "write",
+          "server": "main",
+          "upstream": "robin_update_criterion"
+        },
+        "update_milestone": {
+          "argumentNames": {
+            "goal": {
+              "en": "Goal",
+              "zh": "目标"
+            },
+            "name": {
+              "en": "Milestone name",
+              "zh": "里程碑名称"
+            },
+            "seq": {
+              "en": "Order",
+              "zh": "排序"
+            }
+          },
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "expectedVersion": {
+                "description": "必填。读取到的里程碑 version,必须大于 0。",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "goal": {
+                "description": "可选。新的目标;空串表示清空。",
+                "type": "string"
+              },
+              "goalHandoff": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "description": "可选。把整体目标转交到后续里程碑;传 null 清除。",
+                    "properties": {
+                      "evidenceRef": {
+                        "description": "支持这次范围变更的证据引用。",
+                        "type": "string"
+                      },
+                      "reason": {
+                        "description": "为什么延期、变更或转交。",
+                        "type": "string"
+                      },
+                      "toMilestoneId": {
+                        "description": "同项目、seq 更后的 planned 或 active 里程碑标识。",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "toMilestoneId",
+                      "reason",
+                      "evidenceRef"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "可选。把整体目标转交到后续里程碑;传 null 清除。"
+              },
+              "milestoneId": {
+                "description": "要更新的里程碑标识,从 robin_list_milestones 取得。",
+                "type": "string"
+              },
+              "name": {
+                "description": "可选。新的里程碑名称。",
+                "type": "string"
+              },
+              "parentMilestoneId": {
+                "description": "可选。新的父里程碑标识;空串表示移到根层。",
+                "type": "string"
+              },
+              "projectId": {
+                "description": "目标项目标识,从 robin_list_projects 取得。账号级连接下**必填**——那种连接只确立身份,它不知道你此刻要推进哪个项目,服务端不会替你挑一个。项目级凭据下可省略,省略即用它绑定的那个项目。传入无权访问的项目会被明确拒绝(out_of_scope),不会静默返回空结果——拿到空结果就以为「真的没有」是最容易误导用户的一种失败。",
+                "type": "string"
+              },
+              "seq": {
+                "description": "可选。内部稳定排序位;用户界面不会把它显示成里程碑编号。",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "milestoneId",
+              "expectedVersion"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "en": "Edit a milestone",
+            "zh": "修改里程碑"
+          },
+          "risk": "write",
+          "server": "main",
+          "upstream": "robin_update_milestone"
+        }
+      }
+    }
+  },
+  "license": "Apache-2.0",
+  "name": "robin",
+  "repository": "https://github.com/lumenlanai/kite-plugin-robin",
+  "version": "1.0.0"
+}

@@ -1,0 +1,839 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "author": {
+    "name": "Lumenlan"
+  },
+  "description": "Your agent drafts the acceptance plan and gathers screenshots and logs. You confirm the plan, review each item and decide.",
+  "extensions": {
+    "com.lumenlan.kite": {
+      "category": "product",
+      "connect": {
+        "methods": [
+          {
+            "delivery": {
+              "hosts": [
+                "mcp.lumenlan.com"
+              ],
+              "mode": "proxy"
+            },
+            "id": "signin",
+            "label": {
+              "en": "Sign in with Lumenlan",
+              "zh": "登录灵澜账号"
+            },
+            "oauth": {
+              "discover": true,
+              "scopes": [
+                {
+                  "label": {
+                    "en": "Read your Flicker projects and submit acceptance materials",
+                    "zh": "读取你的巡枝项目并提交验收材料"
+                  },
+                  "name": "flicker:mcp"
+                }
+              ]
+            },
+            "type": "oauth"
+          }
+        ],
+        "site": {
+          "id": "lumenlan",
+          "name": {
+            "en": "Lumenlan account",
+            "zh": "灵澜账号"
+          }
+        }
+      },
+      "description": {
+        "en": "Your agent drafts the acceptance plan and gathers screenshots and logs. You confirm the plan, review each item and decide.",
+        "zh": "智能体起草验收方案、收集截图和记录并提交，你确认方案、逐条复核、给出结论。"
+      },
+      "displayName": {
+        "en": "Flicker",
+        "zh": "巡枝"
+      },
+      "forwards": {
+        "main": {
+          "argumentsField": "arguments",
+          "nameField": "name",
+          "tool": "call_tool"
+        }
+      },
+      "protocol": "1.3",
+      "toolPrefix": "flicker",
+      "tools": {
+        "begin_upload": {
+          "argumentNames": {
+            "filename": {
+              "en": "File name",
+              "zh": "文件名"
+            },
+            "mime": {
+              "en": "File type",
+              "zh": "文件类型"
+            },
+            "producer": {
+              "en": "Produced by",
+              "zh": "提供者"
+            },
+            "project": {
+              "en": "Project",
+              "zh": "项目"
+            },
+            "sha256": {
+              "en": "File checksum",
+              "zh": "文件校验值"
+            },
+            "size": {
+              "en": "Size in bytes",
+              "zh": "大小（字节）"
+            }
+          },
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "filename": {
+                "description": "文件名。",
+                "type": "string"
+              },
+              "mime": {
+                "description": "MIME 类型:image/png、image/jpeg、image/webp、video/mp4 或 text/plain。",
+                "type": "string"
+              },
+              "producer": {
+                "description": "可选:这份材料是谁产出的。",
+                "type": "string"
+              },
+              "project": {
+                "description": "要操作哪个项目,取自 flicker_list_projects。",
+                "type": "string"
+              },
+              "sha256": {
+                "description": "正文的 SHA-256,小写十六进制 64 位。上传完会逐字节核对。",
+                "type": "string"
+              },
+              "size": {
+                "description": "字节数。",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "project",
+              "filename",
+              "mime",
+              "size",
+              "sha256"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "en": "Prepare a material upload",
+            "zh": "准备上传验收材料"
+          },
+          "risk": "write",
+          "server": "main",
+          "upstream": "flicker_begin_upload"
+        },
+        "commit_upload": {
+          "argumentNames": {
+            "project": {
+              "en": "Project",
+              "zh": "项目"
+            }
+          },
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "project": {
+                "description": "要操作哪个项目,取自 flicker_list_projects。",
+                "type": "string"
+              },
+              "uploadId": {
+                "description": "flicker_begin_upload 返回的上传号。",
+                "type": "string"
+              }
+            },
+            "required": [
+              "project",
+              "uploadId"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "en": "Finish a material upload",
+            "zh": "完成材料上传"
+          },
+          "risk": "write",
+          "server": "main",
+          "upstream": "flicker_commit_upload"
+        },
+        "create_project": {
+          "argumentNames": {
+            "name": {
+              "en": "Name",
+              "zh": "名称"
+            },
+            "summary": {
+              "en": "Summary",
+              "zh": "简介"
+            }
+          },
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "deerlightProjectId": {
+                "description": "可选:要绑定的鹿灯项目编号。",
+                "type": "string"
+              },
+              "name": {
+                "description": "项目名称,不能与已有项目重名。绑定鹿灯项目时可省略,沿用鹿灯里的名称。",
+                "type": "string"
+              },
+              "summary": {
+                "description": "可选:一句话说明这个项目是做什么的。",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "en": "Create an acceptance project",
+            "zh": "新建验收项目"
+          },
+          "server": "main",
+          "upstream": "flicker_create_project"
+        },
+        "discard_plan_draft": {
+          "argumentNames": {
+            "expectedDigest": {
+              "en": "Plan fingerprint",
+              "zh": "方案指纹"
+            },
+            "project": {
+              "en": "Project",
+              "zh": "项目"
+            }
+          },
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "expectedDigest": {
+                "description": "这份方案的内容指纹,取自 flicker_get_plan 的 digest。",
+                "type": "string"
+              },
+              "planId": {
+                "description": "方案编号,取自 flicker_draft_plan / flicker_get_briefing 的返回。",
+                "type": "string"
+              },
+              "project": {
+                "description": "要操作哪个项目,取自 flicker_list_projects。",
+                "type": "string"
+              }
+            },
+            "required": [
+              "project",
+              "planId",
+              "expectedDigest"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "en": "Discard a draft plan",
+            "zh": "丢弃方案草稿"
+          },
+          "risk": "write",
+          "server": "main",
+          "upstream": "flicker_discard_plan_draft"
+        },
+        "draft_plan": {
+          "argumentNames": {
+            "note": {
+              "en": "Note",
+              "zh": "备注"
+            },
+            "project": {
+              "en": "Project",
+              "zh": "项目"
+            }
+          },
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "criteria": {
+                "description": "判据条目。每条给 id、statement、ownership(agent / cli / human)、redline(是不是红线)、verifyStage(pre_release / post_release)。",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "description": "判据编号,例如 C1。同一份方案内不重复。",
+                      "type": "string"
+                    },
+                    "ownership": {
+                      "description": "由谁来验:agent / cli / human。",
+                      "enum": [
+                        "agent",
+                        "cli",
+                        "human"
+                      ],
+                      "type": "string"
+                    },
+                    "rationale": {
+                      "description": "可选:为什么要有这一条。",
+                      "type": "string"
+                    },
+                    "redline": {
+                      "description": "是不是红线。红线不接受审批放行。",
+                      "type": "boolean"
+                    },
+                    "statement": {
+                      "description": "判据原文:这一条要成立,得看到什么。",
+                      "type": "string"
+                    },
+                    "verifyStage": {
+                      "description": "什么时候验:pre_release 或 post_release。",
+                      "enum": [
+                        "pre_release",
+                        "post_release"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "statement"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "note": {
+                "description": "可选:这份方案的说明,会展示给用户看。",
+                "type": "string"
+              },
+              "project": {
+                "description": "要操作哪个项目,取自 flicker_list_projects。",
+                "type": "string"
+              }
+            },
+            "required": [
+              "project",
+              "criteria"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "en": "Draft an acceptance plan",
+            "zh": "起草验收方案"
+          },
+          "risk": "write",
+          "server": "main",
+          "upstream": "flicker_draft_plan"
+        },
+        "get_briefing": {
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "project": {
+                "description": "要操作哪个项目,取自 flicker_list_projects。",
+                "type": "string"
+              }
+            },
+            "required": [
+              "project"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "en": "View acceptance status and next steps",
+            "zh": "查看验收进展和下一步"
+          },
+          "risk": "read",
+          "server": "main",
+          "upstream": "flicker_get_briefing"
+        },
+        "get_checklist": {
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "project": {
+                "description": "要操作哪个项目,取自 flicker_list_projects。",
+                "type": "string"
+              }
+            },
+            "required": [
+              "project"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "en": "View the acceptance checklist",
+            "zh": "查看验收清单"
+          },
+          "risk": "read",
+          "server": "main",
+          "upstream": "flicker_get_checklist"
+        },
+        "get_plan": {
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "planId": {
+                "description": "方案编号,取自 flicker_draft_plan / flicker_get_briefing 的返回。与 versionId 二选一。",
+                "type": "string"
+              },
+              "project": {
+                "description": "要操作哪个项目,取自 flicker_list_projects。",
+                "type": "string"
+              },
+              "versionId": {
+                "description": "已确认版本的编号,取自 flicker_get_plan / flicker_list_plans 的返回。与 planId 二选一。",
+                "type": "string"
+              }
+            },
+            "required": [
+              "project"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "en": "View an acceptance plan",
+            "zh": "查看验收方案"
+          },
+          "risk": "read",
+          "server": "main",
+          "upstream": "flicker_get_plan"
+        },
+        "get_plan_confirmation": {
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "confirmationId": {
+                "description": "确认请求编号,取自 flicker_request_plan_confirmation 的返回。",
+                "type": "string"
+              },
+              "project": {
+                "description": "要操作哪个项目,取自 flicker_list_projects。",
+                "type": "string"
+              }
+            },
+            "required": [
+              "project",
+              "confirmationId"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "en": "Check a plan confirmation",
+            "zh": "查看方案确认结果"
+          },
+          "risk": "read",
+          "server": "main",
+          "upstream": "flicker_get_plan_confirmation"
+        },
+        "get_round": {
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "project": {
+                "description": "要操作哪个项目,取自 flicker_list_projects。",
+                "type": "string"
+              },
+              "runId": {
+                "description": "验收轮次编号,取自 flicker_get_round / flicker_list_rounds 的返回。省略则读当前这一轮。",
+                "type": "string"
+              }
+            },
+            "required": [
+              "project"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "en": "View an acceptance round",
+            "zh": "查看一轮验收的结果"
+          },
+          "risk": "read",
+          "server": "main",
+          "upstream": "flicker_get_round"
+        },
+        "import_project": {
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "deerlightProjectId": {
+                "description": "要导入的鹿灯项目编号,形如 proj-...。",
+                "type": "string"
+              }
+            },
+            "required": [
+              "deerlightProjectId"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "en": "Import an existing project",
+            "zh": "导入已有项目"
+          },
+          "server": "main",
+          "upstream": "flicker_import_project"
+        },
+        "list_plan_confirmations": {
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "description": "只列待确认请求。",
+                "enum": [
+                  "pending"
+                ],
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "label": {
+            "en": "List plans waiting for you",
+            "zh": "查看等你确认的方案"
+          },
+          "risk": "read",
+          "server": "main",
+          "upstream": "flicker_list_plan_confirmations"
+        },
+        "list_plans": {
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "project": {
+                "description": "要操作哪个项目,取自 flicker_list_projects。",
+                "type": "string"
+              }
+            },
+            "required": [
+              "project"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "en": "List this version's plans",
+            "zh": "查看这一版的全部方案"
+          },
+          "risk": "read",
+          "server": "main",
+          "upstream": "flicker_list_plans"
+        },
+        "list_projects": {
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {},
+            "type": "object"
+          },
+          "label": {
+            "en": "List acceptance projects",
+            "zh": "查看验收项目"
+          },
+          "risk": "read",
+          "role": "health",
+          "server": "main",
+          "upstream": "flicker_list_projects"
+        },
+        "list_rounds": {
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "project": {
+                "description": "要操作哪个项目,取自 flicker_list_projects。",
+                "type": "string"
+              }
+            },
+            "required": [
+              "project"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "en": "List acceptance rounds",
+            "zh": "查看历次验收"
+          },
+          "risk": "read",
+          "server": "main",
+          "upstream": "flicker_list_rounds"
+        },
+        "open_version": {
+          "argumentNames": {
+            "project": {
+              "en": "Project",
+              "zh": "项目"
+            },
+            "summary": {
+              "en": "Summary",
+              "zh": "简介"
+            }
+          },
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "project": {
+                "description": "要操作哪个项目,取自 flicker_list_projects。",
+                "type": "string"
+              },
+              "summary": {
+                "description": "可选:一句话说明这一版做了什么。",
+                "type": "string"
+              },
+              "version": {
+                "description": "版本名,例如 v0.2.2。",
+                "type": "string"
+              }
+            },
+            "required": [
+              "project",
+              "version"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "en": "Add a version to accept",
+            "zh": "新建要验收的版本"
+          },
+          "risk": "write",
+          "server": "main",
+          "upstream": "flicker_open_version"
+        },
+        "register_runbook": {
+          "argumentNames": {
+            "description": {
+              "en": "Description",
+              "zh": "说明"
+            },
+            "name": {
+              "en": "Name",
+              "zh": "名称"
+            },
+            "project": {
+              "en": "Project",
+              "zh": "项目"
+            }
+          },
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "artifactId": {
+                "description": "脚本正文的材料登记号(先用上传两步传上来)。",
+                "type": "string"
+              },
+              "description": {
+                "description": "可选:这份脚本做什么。",
+                "type": "string"
+              },
+              "name": {
+                "description": "登记名,小写字母开头,只能含字母、数字与 - . /。",
+                "type": "string"
+              },
+              "project": {
+                "description": "要操作哪个项目,取自 flicker_list_projects。",
+                "type": "string"
+              }
+            },
+            "required": [
+              "project",
+              "name",
+              "artifactId"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "en": "Register a release script",
+            "zh": "登记发布脚本"
+          },
+          "risk": "write",
+          "server": "main",
+          "upstream": "flicker_register_runbook"
+        },
+        "request_plan_confirmation": {
+          "argumentNames": {
+            "expectedDigest": {
+              "en": "Plan fingerprint",
+              "zh": "方案指纹"
+            },
+            "project": {
+              "en": "Project",
+              "zh": "项目"
+            }
+          },
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "expectedDigest": {
+                "description": "这份方案的内容指纹,取自 flicker_get_plan 的 digest。用户确认的就是这一份。",
+                "type": "string"
+              },
+              "planId": {
+                "description": "方案编号,取自 flicker_draft_plan / flicker_get_briefing 的返回。",
+                "type": "string"
+              },
+              "project": {
+                "description": "要操作哪个项目,取自 flicker_list_projects。",
+                "type": "string"
+              }
+            },
+            "required": [
+              "project",
+              "planId",
+              "expectedDigest"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "en": "Ask you to confirm the plan",
+            "zh": "请你确认验收方案"
+          },
+          "risk": "write",
+          "server": "main",
+          "upstream": "flicker_request_plan_confirmation"
+        },
+        "start_round": {
+          "argumentNames": {
+            "buildDigest": {
+              "en": "Build",
+              "zh": "构建标识"
+            },
+            "note": {
+              "en": "Note",
+              "zh": "备注"
+            },
+            "project": {
+              "en": "Project",
+              "zh": "项目"
+            },
+            "sourceCommit": {
+              "en": "Commit",
+              "zh": "提交号"
+            }
+          },
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "buildDigest": {
+                "description": "这次要验的构建标识,例如镜像 digest 或提交号。",
+                "type": "string"
+              },
+              "note": {
+                "description": "可选:这一轮的备注。",
+                "type": "string"
+              },
+              "project": {
+                "description": "要操作哪个项目,取自 flicker_list_projects。",
+                "type": "string"
+              },
+              "sourceCommit": {
+                "description": "强烈建议带上:被验代码的完整提交号(40 位或 64 位小写十六进制)。这是你(执行方)的声明,巡枝不去仓库核实;构建标识本身是 40 位提交号时必须与它一致。结论会回带它,发布前才能核对「这条结论说的是不是要发布的那个提交」;不报则结论无法对到提交。提交号开轮后不能改。输出里的 sourceCommitBasis 标明它凭什么可信:declared = 你自己的声明、巡枝未核对;build_is_commit = 构建标识本身就是该提交。",
+                "type": "string"
+              }
+            },
+            "required": [
+              "project",
+              "buildDigest"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "en": "Start an acceptance round",
+            "zh": "开始一轮验收"
+          },
+          "risk": "write",
+          "server": "main",
+          "upstream": "flicker_start_round"
+        },
+        "submit_evidence": {
+          "argumentNames": {
+            "producer": {
+              "en": "Produced by",
+              "zh": "提供者"
+            },
+            "project": {
+              "en": "Project",
+              "zh": "项目"
+            }
+          },
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "artifactIds": {
+                "description": "已经 commit 的材料登记号列表。",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "itemId": {
+                "description": "验收单上的检查项 id,来自 flicker_get_checklist。",
+                "type": "string"
+              },
+              "producer": {
+                "description": "可选:这批材料是谁产出的。",
+                "type": "string"
+              },
+              "project": {
+                "description": "要操作哪个项目,取自 flicker_list_projects。",
+                "type": "string"
+              }
+            },
+            "required": [
+              "project",
+              "itemId",
+              "artifactIds"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "en": "Submit acceptance materials",
+            "zh": "提交验收材料"
+          },
+          "risk": "write",
+          "server": "main",
+          "upstream": "flicker_submit_evidence"
+        },
+        "withdraw_plan_confirmation": {
+          "argumentNames": {
+            "project": {
+              "en": "Project",
+              "zh": "项目"
+            }
+          },
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "confirmationId": {
+                "description": "确认请求编号,取自 flicker_request_plan_confirmation 的返回。",
+                "type": "string"
+              },
+              "project": {
+                "description": "要操作哪个项目,取自 flicker_list_projects。",
+                "type": "string"
+              }
+            },
+            "required": [
+              "project",
+              "confirmationId"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "en": "Withdraw a confirmation request",
+            "zh": "撤回确认请求"
+          },
+          "risk": "write",
+          "server": "main",
+          "upstream": "flicker_withdraw_plan_confirmation"
+        }
+      }
+    }
+  },
+  "license": "Apache-2.0",
+  "name": "flicker",
+  "repository": "https://github.com/lumenlanai/kite-plugin-flicker",
+  "version": "1.0.0"
+}
