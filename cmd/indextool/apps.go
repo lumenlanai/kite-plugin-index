@@ -30,10 +30,10 @@ func hasApp(manifestJSON []byte) bool {
 		string(plugin.Extensions.Kite.App) != "null"
 }
 
-// trustedBundled reports whether a release may claim the bundled-app standing: the ops package taken
-// from a core release. The claim comes from where the package is fetched, never from release.json fields alone.
+// trustedBundled reports whether a release may claim the bundled-app standing: a package taken
+// from a core release, which readRelease allows only for the apps in core-apps.json. The claim comes from where the package is fetched, never from release.json fields alone.
 func (r releaseSource) trustedBundled() bool {
-	return r.Source == "builtin" && r.Origin == originCoreRelease && r.Name == coreReleasePlugin
+	return r.Source == "builtin" && r.Origin == originCoreRelease
 }
 
 // checkApps runs the package checks that apply to apps.
@@ -101,7 +101,7 @@ func (f packageFetcher) checkPackages(releases []releaseSource, icons bool) erro
 func checkAppPackage(index zipIndex, release releaseSource) (map[string][]byte, error) {
 	bundled := release.trustedBundled()
 	if release.Source == "builtin" && !bundled {
-		return nil, fmt.Errorf("a bundled app must be the ops package taken from a core release")
+		return nil, fmt.Errorf("a bundled app must be a listed package taken from a core release")
 	}
 	mcpJSON, err := index.read("mcp.json", maxPackageJSONBytes)
 	if err != nil {
@@ -150,7 +150,8 @@ func checkAppPackage(index zipIndex, release releaseSource) (map[string][]byte, 
 			expanded[selector] = true
 		}
 	}
-	if len(expanded) == 0 && !delegated {
+	// An app with dependencies uses their tools, so it may have none of its own.
+	if len(expanded) == 0 && !delegated && len(m.Dependencies) == 0 {
 		return nil, fmt.Errorf("app uses expands to no tools")
 	}
 	for name := range expanded {

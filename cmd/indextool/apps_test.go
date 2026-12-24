@@ -43,6 +43,17 @@ func TestCheckAppsGuardsViews(t *testing.T) {
 	if bytes.Equal(protocol12, pluginJSON) || bytes.Equal(kiteUses, pluginJSON) || bytes.Equal(withoutMarker, view) || bytes.Equal(external, view) {
 		t.Fatal("a fixture edit did not apply")
 	}
+	// An app that only uses the tools of the plugins it depends on has none of its own.
+	composed := []byte(`{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"peeknote","version":"1.0.0",
+		"extensions":{"com.lumenlan.kite":{"protocol":"1.3","toolPrefix":"peeknote","category":"product",
+		"displayName":{"zh":"速记","en":"Peeknote"},
+		"description":{"zh":"整理笔记","en":"Sort notes"},
+		"dependencies":[{"plugin":"quill","minVersion":"1.0.0","tools":["list_notes"],"purpose":{"zh":"读取笔记","en":"Read notes"}}],
+		"app":{"views":[{"name":"main","file":"com.lumenlan.kite/ui/main.html","title":{"zh":"速记","en":"Peeknote"}}],"entry":"main","uses":[]}}}}`)
+	independent := bytes.Replace(composed, []byte(`"dependencies":[{"plugin":"quill","minVersion":"1.0.0","tools":["list_notes"],"purpose":{"zh":"读取笔记","en":"Read notes"}}],`), nil, 1)
+	if bytes.Equal(independent, composed) {
+		t.Fatal("a fixture edit did not apply")
+	}
 	for _, tc := range []struct {
 		name       string
 		source     string
@@ -56,14 +67,17 @@ func TestCheckAppsGuardsViews(t *testing.T) {
 		{name: "official app", source: "official", manifest: pluginJSON, views: [][]byte{view, view}},
 		{name: "official app on protocol 1.2", source: "official", manifest: protocol12, views: [][]byte{view}},
 		{name: "official app without the marker", source: "official", manifest: pluginJSON, views: [][]byte{withoutMarker}},
+		{name: "app that only uses its dependencies", source: "official", manifest: composed, views: [][]byte{view}},
+		{name: "app with no tools and no dependencies", source: "official", manifest: independent, views: [][]byte{view},
+			wantError: "app.uses"},
 		{name: "release without an app", source: "official", manifest: noApp, views: [][]byte{view}},
 		{name: "bundled ops app", source: "builtin", bundled: true, manifest: opsManifest, views: [][]byte{view}},
 		{name: "bundled ops app without the marker", source: "builtin", bundled: true, manifest: opsManifest, views: [][]byte{withoutMarker},
 			wantError: "must carry data-kite-ui"},
 		{name: "plugin repository claims a bundled app", source: "builtin", manifest: pluginJSON, views: [][]byte{view},
-			wantError: "bundled app must be the ops package"},
+			wantError: "bundled app must be a listed package"},
 		{name: "plugin repository claims bundled core tools", source: "builtin", manifest: kiteUses, views: [][]byte{view},
-			wantError: "bundled app must be the ops package"},
+			wantError: "bundled app must be a listed package"},
 		{name: "core tools in an official app", source: "official", manifest: kiteUses, views: [][]byte{view},
 			wantError: "only for bundled apps"},
 		{name: "external script", source: "official", manifest: pluginJSON, views: [][]byte{external}, wantError: "app view main"},
@@ -82,6 +96,9 @@ func TestCheckAppsGuardsViews(t *testing.T) {
 			if tc.bundled {
 				name, directory, mcp = "ops", "/lumenlanai/kite/releases/download/v0.51.0/", opsMCP
 				extra = `,"origin":"core-release","coreTag":"v0.51.0"`
+			}
+			if bytes.Equal(tc.manifest, composed) || bytes.Equal(tc.manifest, independent) {
+				mcp = opsMCP // no servers of its own
 			}
 			packaged := tc.manifest
 			if tc.packaged != nil {
@@ -207,11 +224,14 @@ func TestFetchCoreRegistersBundledOps(t *testing.T) {
 	for _, tc := range []struct {
 		name, tag, wantError string
 		info, release, pkg   []byte
+		apps                 string // core-apps.json, when not the fixture's
 	}{
 		{name: "digest mismatch", tag: "v0.51.0", info: listing("v0.51.0", false, false, all...),
 			release: published(nil, "ops"), pkg: body, wantError: "sha256 does not match"},
 		{name: "another plugin", tag: "v0.51.0", info: listing("v0.51.0", false, false, all...),
 			release: published(body, "quill"), pkg: body, wantError: "must describe the ops package"},
+		{name: "a second listed app the release lacks", tag: "v0.51.0", info: listing("v0.51.0", false, false, all...),
+			release: published(body, "ops"), pkg: body, apps: `["ops","delivery"]`, wantError: "does not list delivery-release.json"},
 		{name: "not a release tag", tag: "main", wantError: "invalid core release tag"},
 		{name: "release candidate tag", tag: "v0.51.0-rc1", wantError: "invalid core release tag"},
 		{name: "draft release", tag: "v0.51.0", info: listing("v0.51.0", true, false, all...),
@@ -227,6 +247,9 @@ func TestFetchCoreRegistersBundledOps(t *testing.T) {
 			bad := serve(tc.info, tc.release, tc.pkg)
 			defer bad.Close()
 			root, _ := fixture(t)
+			if tc.apps != "" {
+				writeFixture(t, filepath.Join(root, "core-apps.json"), []byte(tc.apps))
+			}
 			err := newPackageFetcher(bad.URL).fetchCore(root, tc.tag)
 			if err == nil || !strings.Contains(err.Error(), tc.wantError) {
 				t.Fatalf("fetch-core error = %v, want %q", err, tc.wantError)
