@@ -11,7 +11,7 @@ third-party plugin, use its package address in Kite on your computer.
 | --- | --- |
 | `releases/<name>/<version>/` | The original `release.json` and `plugin.json` from the plugin's GitHub Release. The release file pins the manifest's SHA-256. |
 | `builtin/<name>/` | `plugin.json`, `skills/`, `mcp.json` with public product MCP endpoints, and `editions.json` containing a subset of `personal`, `cloud`, and `team`. |
-| `core-apps.json` | The names of the bundled apps that core releases carry. |
+| `core-apps.json` | The bundled apps that core releases carry, each with the `coreTag` its package is taken from. |
 | `revoked.json` | An array of entries with `name`, `versions`, and `reason`. |
 | `keys/<keyId>.json` | The Ed25519 public key selected by the signature's `keyId`. See [the key format](keys/README.md). |
 
@@ -22,16 +22,18 @@ they are registered like releases instead: `releases/<name>/<version>/` holds
 `release.json` (`"source": "builtin"`, `"origin": "core-release"` and the core
 `coreTag`) and `plugin.json`. Only the names in `core-apps.json` may come from a
 core release. The publication workflow creates these entries with
-`indextool fetch-core --tag <tag>` when the `PLUGIN_CORE_RELEASE_TAG` variable of
-the `plugin-release` environment names the core release tag (strictly `vX.Y.Z`).
-The repository is fixed to `lumenlanai/kite`. The tool reads the release by tag
-through the GitHub API, refuses a draft, and for each listed app fetches only
-`<name>-release.json` and the packages that release lists; a release that lacks a
-listed app is refused. A pre-release is accepted, because the apps are signed into
-the directory before the core release becomes official. It checks the package
-digest and the manifest digest, and the entries are signed with the rest of the
-directory. Keep the variable set, because a directory published without it no
-longer lists the bundled apps.
+`indextool fetch-core`, which takes each app from the core release named by its
+`coreTag` (strictly `vX.Y.Z`). The repository is fixed to `lumenlanai/kite`. The
+tool reads a release by tag through the GitHub API, refuses a draft, and for each
+listed app fetches only `<name>-release.json` and the packages that release lists;
+a release that lacks an app listed for it is refused. A pre-release is accepted,
+because the apps are signed into the directory before the core release becomes
+official. It checks the package digest and the manifest digest, and the entries are
+signed with the rest of the directory.
+
+To publish a new version of one app, change that app's `coreTag` in a pull request.
+A core release may rebuild an app without changing its version; pointing a published
+version at such a build fails `check-immutable`, so leave its `coreTag` as it is.
 
 ### Releases on newer plugin protocols
 

@@ -27,14 +27,8 @@ jobs:
           go-version-file: go.mod
           cache: false
       - name: Register the bundled apps from the core release
-        env:
-          PLUGIN_CORE_RELEASE_TAG: ${{ vars.PLUGIN_CORE_RELEASE_TAG }}
-        run: |
-          # The core repository release that carries the bundled apps. Keep it set: a directory
-          # published without it no longer lists them.
-          if [ -n "$PLUGIN_CORE_RELEASE_TAG" ]; then
-            go run ./cmd/indextool fetch-core --tag "$PLUGIN_CORE_RELEASE_TAG"
-          fi
+        # core-apps.json names the core release of each bundled app.
+        run: go run ./cmd/indextool fetch-core
       - name: Verify directory sources
         run: go run ./cmd/indextool verify
       - name: Fetch the previous directory and build its successor

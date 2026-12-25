@@ -179,7 +179,7 @@ func fixture(t *testing.T) (string, ed25519.PrivateKey) {
 	keyDoc := fmt.Sprintf(`{"keyId":"fixture","publicKey":%q}`, base64.StdEncoding.EncodeToString(public))
 	writeFixture(t, filepath.Join(root, "keys", "fixture.json"), []byte(keyDoc))
 	writeFixture(t, filepath.Join(root, "revoked.json"), []byte("[]"))
-	writeFixture(t, filepath.Join(root, "core-apps.json"), []byte(`["ops"]`))
+	writeFixture(t, filepath.Join(root, "core-apps.json"), []byte(`[{"name":"ops","coreTag":"v0.51.0"}]`))
 	return root, private
 }
 
