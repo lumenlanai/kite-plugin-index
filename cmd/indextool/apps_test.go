@@ -342,7 +342,7 @@ func TestFetchCoreTakesEachAppFromItsOwnRelease(t *testing.T) {
 
 	moved := fetch(`[{"name":"delivery","coreTag":"v0.53.0"},{"name":"ops","coreTag":"v0.53.0"}]`)
 	err = checkImmutable(moved, previous)
-	if err == nil || !strings.Contains(err.Error(), "ops/1.0.0: artifacts, coreTag") || strings.Contains(err.Error(), "delivery") {
+	if err == nil || !strings.Contains(err.Error(), "ops/1.0.0: artifacts[0].sha256, coreTag") || strings.Contains(err.Error(), "delivery") {
 		t.Fatalf("check-immutable over a moved app = %v, want ops refused", err)
 	}
 }
