@@ -10,8 +10,10 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 const appViewPath = "com.lumenlan.kite/ui/main.html"
@@ -193,7 +195,7 @@ func TestFetchCoreRegistersBundledOps(t *testing.T) {
 	defer server.Close()
 	fetcher := newPackageFetcher(server.URL)
 	for range 2 { // fetching the same release again changes nothing
-		if err := fetcher.fetchCore(root, "v0.51.0"); err != nil {
+		if err := fetcher.fetchCore(root); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -217,30 +219,34 @@ func TestFetchCoreRegistersBundledOps(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "releases", "ops", "1.0.0", "plugin.json"), append(opsManifest, '\n'), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if err := fetcher.fetchCore(root, "v0.51.0"); err == nil || !strings.Contains(err.Error(), "immutable") {
+	if err := fetcher.fetchCore(root); err == nil || !strings.Contains(err.Error(), "immutable") {
 		t.Fatalf("fetch-core over a changed entry = %v, want an immutability error", err)
 	}
 
 	for _, tc := range []struct {
-		name, tag, wantError string
-		info, release, pkg   []byte
-		apps                 string // core-apps.json, when not the fixture's
+		name, wantError    string
+		info, release, pkg []byte
+		apps               string // core-apps.json, when not the fixture's
 	}{
-		{name: "digest mismatch", tag: "v0.51.0", info: listing("v0.51.0", false, false, all...),
+		{name: "digest mismatch", info: listing("v0.51.0", false, false, all...),
 			release: published(nil, "ops"), pkg: body, wantError: "sha256 does not match"},
-		{name: "another plugin", tag: "v0.51.0", info: listing("v0.51.0", false, false, all...),
+		{name: "another plugin", info: listing("v0.51.0", false, false, all...),
 			release: published(body, "quill"), pkg: body, wantError: "must describe the ops package"},
-		{name: "a second listed app the release lacks", tag: "v0.51.0", info: listing("v0.51.0", false, false, all...),
-			release: published(body, "ops"), pkg: body, apps: `["ops","delivery"]`, wantError: "does not list delivery-release.json"},
-		{name: "not a release tag", tag: "main", wantError: "invalid core release tag"},
-		{name: "release candidate tag", tag: "v0.51.0-rc1", wantError: "invalid core release tag"},
-		{name: "draft release", tag: "v0.51.0", info: listing("v0.51.0", true, false, all...),
+		{name: "a second listed app the release lacks", info: listing("v0.51.0", false, false, all...),
+			release: published(body, "ops"), pkg: body, wantError: "does not list delivery-release.json",
+			apps: `[{"name":"ops","coreTag":"v0.51.0"},{"name":"delivery","coreTag":"v0.51.0"}]`},
+		{name: "not a release tag", apps: `[{"name":"ops","coreTag":"main"}]`, wantError: "invalid core release tag"},
+		{name: "release candidate tag", apps: `[{"name":"ops","coreTag":"v0.51.0-rc1"}]`, wantError: "invalid core release tag"},
+		{name: "no tag", apps: `[{"name":"ops"}]`, wantError: "invalid core release tag"},
+		{name: "app listed twice", apps: `[{"name":"ops","coreTag":"v0.51.0"},{"name":"ops","coreTag":"v0.53.0"}]`,
+			wantError: "duplicate name"},
+		{name: "draft release", info: listing("v0.51.0", true, false, all...),
 			release: published(body, "ops"), pkg: body, wantError: "not a published release"},
-		{name: "another tag in the metadata", tag: "v0.51.0", info: listing("v0.50.0", false, false, all...),
+		{name: "another tag in the metadata", info: listing("v0.50.0", false, false, all...),
 			release: published(body, "ops"), pkg: body, wantError: "not a published release"},
-		{name: "package not listed by the release", tag: "v0.51.0", info: listing("v0.51.0", false, false, "ops-release.json"),
+		{name: "package not listed by the release", info: listing("v0.51.0", false, false, "ops-release.json"),
 			release: published(body, "ops"), pkg: body, wantError: "does not list"},
-		{name: "plugin.json entry appears twice", tag: "v0.51.0", info: listing("v0.51.0", false, false, all...),
+		{name: "plugin.json entry appears twice", info: listing("v0.51.0", false, false, all...),
 			release: published(twice, "ops"), pkg: twice, wantError: "more than one plugin.json"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -250,7 +256,7 @@ func TestFetchCoreRegistersBundledOps(t *testing.T) {
 			if tc.apps != "" {
 				writeFixture(t, filepath.Join(root, "core-apps.json"), []byte(tc.apps))
 			}
-			err := newPackageFetcher(bad.URL).fetchCore(root, tc.tag)
+			err := newPackageFetcher(bad.URL).fetchCore(root)
 			if err == nil || !strings.Contains(err.Error(), tc.wantError) {
 				t.Fatalf("fetch-core error = %v, want %q", err, tc.wantError)
 			}
@@ -258,6 +264,86 @@ func TestFetchCoreRegistersBundledOps(t *testing.T) {
 				t.Fatal("a rejected package left an entry behind")
 			}
 		})
+	}
+}
+
+// Each app comes from the release it names, and moving a published app to a release that rebuilt it
+// under the same version is refused.
+func TestFetchCoreTakesEachAppFromItsOwnRelease(t *testing.T) {
+	opsManifest, err := os.ReadFile("testdata/ops-plugin.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	deliveryManifest := []byte(`{"name":"delivery","version":"1.0.0","extensions":{"com.lumenlan.kite":{"toolPrefix":"delivery"}}}`)
+	assets := make(map[string][]byte) // path on the server to body
+	release := func(tag, name string, manifest []byte, build string) {
+		pkg := fixtureZIP(t, map[string][]byte{"plugin.json": manifest, "build": []byte(build)})
+		base := "/lumenlanai/kite/releases/download/" + tag + "/"
+		assets[base+name+"-release.json"] = fmt.Appendf(nil, `{"name":%q,"version":"1.0.0","protocol":"1.1","source":"official",
+			"manifestSha256":"%x","artifacts":[{"platform":"any","url":"https://plugins.lumenlan.com/v1/packages/%s/1.0.0/%s-1.0.0.zip","sha256":"%x"}]}`,
+			name, sha256.Sum256(manifest), name, name, sha256.Sum256(pkg))
+		assets[base+name+"-1.0.0.zip"] = pkg
+		assets["/repos/lumenlanai/kite/releases/tags/"+tag] = fmt.Appendf(assets["/repos/lumenlanai/kite/releases/tags/"+tag],
+			"%s-release.json %s-1.0.0.zip ", name, name)
+	}
+	release("v0.51.0", "ops", opsManifest, "first")
+	release("v0.53.0", "ops", opsManifest, "rebuilt")
+	release("v0.53.0", "delivery", deliveryManifest, "first")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		body, ok := assets[req.URL.Path]
+		if !ok {
+			http.NotFound(w, req)
+			return
+		}
+		if tag, isListing := strings.CutPrefix(req.URL.Path, "/repos/lumenlanai/kite/releases/tags/"); isListing {
+			var listed []coreAsset
+			for _, name := range strings.Fields(string(body)) {
+				listed = append(listed, coreAsset{Name: name})
+			}
+			json.NewEncoder(w).Encode(coreReleaseInfo{TagName: tag, Assets: listed})
+			return
+		}
+		w.Write(body)
+	}))
+	defer server.Close()
+	fetch := func(apps string) string {
+		t.Helper()
+		root, _ := fixture(t)
+		writeFixture(t, filepath.Join(root, "core-apps.json"), []byte(apps))
+		if err := newPackageFetcher(server.URL).fetchCore(root); err != nil {
+			t.Fatal(err)
+		}
+		return root
+	}
+
+	root := fetch(`[{"name":"delivery","coreTag":"v0.53.0"},{"name":"ops","coreTag":"v0.51.0"}]`)
+	releases, _, err := loadSources(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, r := range releases {
+		got = append(got, r.Name+"@"+r.CoreTag)
+	}
+	if want := []string{"delivery@v0.53.0", "ops@v0.51.0"}; !slices.Equal(got, want) {
+		t.Fatalf("releases = %v, want %v", got, want)
+	}
+	index, err := buildIndex(root, "", "", time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	previous := filepath.Join(t.TempDir(), "index.json")
+	if err := writeJSON(previous, index); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkImmutable(root, previous); err != nil {
+		t.Fatal(err)
+	}
+
+	moved := fetch(`[{"name":"delivery","coreTag":"v0.53.0"},{"name":"ops","coreTag":"v0.53.0"}]`)
+	err = checkImmutable(moved, previous)
+	if err == nil || !strings.Contains(err.Error(), "ops/1.0.0: artifacts, coreTag") || strings.Contains(err.Error(), "delivery") {
+		t.Fatalf("check-immutable over a moved app = %v, want ops refused", err)
 	}
 }
 

@@ -1,1 +1,4 @@
-["ops"]
+[
+  {"name": "delivery", "coreTag": "v0.53.0"},
+  {"name": "ops", "coreTag": "v0.51.0"}
+]

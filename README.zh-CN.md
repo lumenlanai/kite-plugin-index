@@ -10,7 +10,7 @@
 | --- | --- |
 | `releases/<name>/<version>/` | 插件 GitHub Release 中的 `release.json` 和 `plugin.json` 原文。发布文件记录清单的 SHA-256。 |
 | `builtin/<name>/` | `plugin.json`、`skills/`、只包含产品公开 MCP 地址的 `mcp.json`，以及 `editions.json`，其内容为 `personal`、`cloud`、`team` 的子集。 |
-| `core-apps.json` | 核心发布里携带的自带应用名单。 |
+| `core-apps.json` | 核心发布里携带的自带应用名单，每个应用写明安装包取自哪个 `coreTag`。 |
 | `revoked.json` | 由包含 `name`、`versions` 和 `reason` 的对象组成的数组。 |
 | `keys/<keyId>.json` | 按签名中的 `keyId` 选择的 Ed25519 公钥。见[公钥格式](keys/README.md)。 |
 
@@ -18,12 +18,14 @@
 和公开 MCP 地址，没有安装包。自带应用是核心发版时打出的、需要签名的包，
 所以按发布版本的方式登记：`releases/<name>/<version>/` 里放它的 `release.json`
 （`"source": "builtin"`、`"origin": "core-release"` 和核心的 `coreTag`）与 `plugin.json`。
-只有 `core-apps.json` 列出的名称可以取自核心的发布。发版工作流在 `plugin-release` 环境的变量
-`PLUGIN_CORE_RELEASE_TAG` 写了核心发布标签（只认 `vX.Y.Z`）时，用 `indextool fetch-core --tag <标签>`
-生成这些条目。仓库固定为 `lumenlanai/kite`；工具经 GitHub API 按标签读这次发布，草稿一律拒，
-每个应用只取这次发布列出的 `<name>-release.json` 与安装包，缺了名单里任何一个应用就整体拒绝。
-预发布不拒，因为应用包要在核心正式发布之前签进目录。核对安装包摘要与清单摘要后，条目与目录一起签名。
-这个变量要一直保留，否则之后发布的目录里就没有自带应用了。
+只有 `core-apps.json` 列出的名称可以取自核心的发布。发版工作流用 `indextool fetch-core`
+生成这些条目，每个应用从它的 `coreTag`（只认 `vX.Y.Z`）指向的核心发布里取。仓库固定为 `lumenlanai/kite`；
+工具经 GitHub API 按标签读发布，草稿一律拒，每个应用只取那次发布列出的 `<name>-release.json` 与安装包，
+发布里缺了指向它的应用就整体拒绝。预发布不拒，因为应用包要在核心正式发布之前签进目录。
+核对安装包摘要与清单摘要后，条目与目录一起签名。
+
+要发某个应用的新版本，就在拉取请求里改它的 `coreTag`。核心发版可能在版本号不变的情况下重新打包某个应用；
+把已发布的版本指向这样的包会被 `check-immutable` 拒绝，所以它的 `coreTag` 保持不动。
 
 ### 较新插件协议的版本
 

@@ -77,33 +77,52 @@ type builtinSource struct {
 	Identity reservedName
 }
 
-// coreApps reads core-apps.json, the bundled apps that core releases carry. Only a name listed
-// there may come from a core release.
-func coreApps(root string) ([]string, error) {
-	names, err := readJSON[[]string](filepath.Join(root, "core-apps.json"))
+// coreApp is a bundled app and the core release its package is taken from.
+type coreApp struct {
+	Name    string `json:"name"`
+	CoreTag string `json:"coreTag"`
+}
+
+// coreApps reads core-apps.json, the bundled apps that core releases carry. Each app names its own
+// core release, so that a new release of one leaves the published packages of the others alone.
+// Only a name listed there may come from a core release.
+func coreApps(root string) ([]coreApp, error) {
+	apps, err := readJSON[[]coreApp](filepath.Join(root, "core-apps.json"))
 	if err != nil {
 		return nil, err
 	}
 	seen := make(map[string]bool)
-	for _, name := range names {
-		if !namePattern.MatchString(name) || seen[name] {
-			return nil, fmt.Errorf("core-apps.json: invalid or duplicate name %q", name)
+	for _, app := range apps {
+		if !namePattern.MatchString(app.Name) || seen[app.Name] {
+			return nil, fmt.Errorf("core-apps.json: invalid or duplicate name %q", app.Name)
 		}
-		seen[name] = true
+		if !coreTagPattern.MatchString(app.CoreTag) {
+			return nil, fmt.Errorf("core-apps.json: %s: invalid core release tag %q", app.Name, app.CoreTag)
+		}
+		seen[app.Name] = true
 	}
-	if len(names) == 0 {
+	if len(apps) == 0 {
 		return nil, fmt.Errorf("core-apps.json must list at least one app")
 	}
-	return names, nil
+	return apps, nil
+}
+
+func coreAppNames(apps []coreApp) []string {
+	names := make([]string, len(apps))
+	for i, app := range apps {
+		names[i] = app.Name
+	}
+	return names
 }
 
 func loadSources(root string) ([]releaseSource, []builtinSource, error) {
 	// Checked whether or not a release here comes from the core, so that a pull request that
 	// breaks the list fails.
-	apps, err := coreApps(root)
+	listed, err := coreApps(root)
 	if err != nil {
 		return nil, nil, err
 	}
+	apps := coreAppNames(listed)
 	releaseDir := filepath.Join(root, "releases")
 	if err := filepath.WalkDir(releaseDir, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {

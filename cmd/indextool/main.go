@@ -16,14 +16,14 @@ func main() {
 }
 
 func run(args []string) error {
-	const usage = "usage: indextool verify | build (--first | --prev PATH --prev-sig PATH) | check-reserved --prev PATH --next PATH | check-immutable --prev PATH | check-icons (--first | --prev PATH | --added) | check-apps (--first | --prev PATH | --added) | check-packages (--first | --prev PATH | --added) | fetch-core --tag TAG | stage (--first | --prev PATH) --out DIR | sign --out DIR"
+	const usage = "usage: indextool verify | build (--first | --prev PATH --prev-sig PATH) | check-reserved --prev PATH --next PATH | check-immutable --prev PATH | check-icons (--first | --prev PATH | --added) | check-apps (--first | --prev PATH | --added) | check-packages (--first | --prev PATH | --added) | fetch-core | stage (--first | --prev PATH) --out DIR | sign --out DIR"
 	if len(args) == 0 {
 		return errors.New(usage)
 	}
 
 	flags := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	var first, added bool
-	var prev, prevSig, next, out, tag string
+	var prev, prevSig, next, out string
 	switch args[0] {
 	case "build":
 		flags.BoolVar(&first, "first", false, "build the first directory")
@@ -34,8 +34,6 @@ func run(args []string) error {
 		flags.StringVar(&next, "next", "", "new directory")
 	case "check-immutable":
 		flags.StringVar(&prev, "prev", "", "previous directory")
-	case "fetch-core":
-		flags.StringVar(&tag, "tag", "", "core release tag that carries the bundled app packages")
 	case "check-icons", "check-apps", "check-packages":
 		flags.BoolVar(&first, "first", false, "check all releases")
 		flags.StringVar(&prev, "prev", "", "previous directory")
@@ -46,7 +44,7 @@ func run(args []string) error {
 		flags.StringVar(&out, "out", "", "staging directory")
 	case "sign":
 		flags.StringVar(&out, "out", "", "staging directory")
-	case "verify":
+	case "verify", "fetch-core":
 	default:
 		return errors.New(usage)
 	}
@@ -118,10 +116,7 @@ func run(args []string) error {
 		}
 		return fetcher.checkIcons(releases)
 	case "fetch-core":
-		if tag == "" {
-			return errors.New(usage)
-		}
-		return newPackageFetcher("https://github.com").fetchCore(".", tag)
+		return newPackageFetcher("https://github.com").fetchCore(".")
 	case "stage":
 		if out == "" || first == (prev != "") {
 			return errors.New(usage)

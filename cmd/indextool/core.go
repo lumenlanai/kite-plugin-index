@@ -28,32 +28,34 @@ func (r coreReleaseInfo) lists(name string) bool {
 	return slices.ContainsFunc(r.Assets, func(asset coreAsset) bool { return asset.Name == name })
 }
 
-// fetchCore registers the bundled app packages from a core repository release, one for each name in
-// core-apps.json. The repository is fixed. The release is read by tag through the API and must not be
-// a draft; a pre-release is accepted because the apps are signed into the directory before the core
-// release turns official. Only the assets that release lists are fetched: <name>-release.json and the
-// packages it names. Both digests are checked against the unsigned release file, then
-// releases/<name>/<version>/ is written as a bundled release that remembers where it came from.
-// Nothing is written until every app has passed. Signing happens later, when the directory is
-// published.
-func (f packageFetcher) fetchCore(root, tag string) error {
-	if !coreTagPattern.MatchString(tag) {
-		return fmt.Errorf("invalid core release tag %q", tag)
-	}
+// fetchCore registers the bundled app packages listed in core-apps.json, each from the core
+// repository release named there. The repository is fixed. A release is read by tag through the API
+// and must not be a draft; a pre-release is accepted because the apps are signed into the directory
+// before the core release turns official. Only the assets that release lists are fetched:
+// <name>-release.json and the packages it names. Both digests are checked against the unsigned
+// release file, then releases/<name>/<version>/ is written as a bundled release that remembers where
+// it came from. Nothing is written until every app has passed. Signing happens later, when the
+// directory is published.
+func (f packageFetcher) fetchCore(root string) error {
 	apps, err := coreApps(root)
 	if err != nil {
 		return err
 	}
-	var info coreReleaseInfo
-	if err := f.getJSON(f.apiURL+"/repos/"+coreRepository+"/releases/tags/"+tag, &info); err != nil {
-		return fmt.Errorf("core release %s: %w", tag, err)
-	}
-	if info.TagName != tag || info.Draft {
-		return fmt.Errorf("core release %s is not a published release of that tag", tag)
-	}
+	names := coreAppNames(apps)
+	releases := make(map[string]coreReleaseInfo)
 	entries := make([]coreEntry, 0, len(apps))
-	for _, name := range apps {
-		entry, err := f.fetchCoreApp(root, info, name, apps)
+	for _, app := range apps {
+		info, ok := releases[app.CoreTag]
+		if !ok {
+			if err := f.getJSON(f.apiURL+"/repos/"+coreRepository+"/releases/tags/"+app.CoreTag, &info); err != nil {
+				return fmt.Errorf("core release %s: %w", app.CoreTag, err)
+			}
+			if info.TagName != app.CoreTag || info.Draft {
+				return fmt.Errorf("core release %s is not a published release of that tag", app.CoreTag)
+			}
+			releases[app.CoreTag] = info
+		}
+		entry, err := f.fetchCoreApp(root, info, app.Name, names)
 		if err != nil {
 			return err
 		}
