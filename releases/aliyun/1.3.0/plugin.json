@@ -1,0 +1,381 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "aliyun",
+  "version": "1.3.0",
+  "description": "Servers, storage, billing",
+  "author": {
+    "name": "Lumenlan"
+  },
+  "license": "Apache-2.0",
+  "repository": "https://github.com/lumenlanai/kite-plugin-aliyun",
+  "extensions": {
+    "com.lumenlan.kite": {
+      "protocol": "1.3",
+      "description": {
+        "zh": "服务器、存储、费用",
+        "en": "Servers, storage, billing"
+      },
+      "toolPrefix": "aliyun",
+      "displayName": {
+        "zh": "阿里云",
+        "en": "Alibaba Cloud"
+      },
+      "category": "ops",
+      "hosts": [
+        "ecs.*.aliyuncs.com",
+        "business.aliyuncs.com",
+        "vpc.*.aliyuncs.com",
+        "alidns.aliyuncs.com",
+        "api.cloudflare.com"
+      ],
+      "tools": {
+        "get_account": {
+          "server": "aliyun",
+          "risk": "read",
+          "label": {
+            "zh": "查看账号",
+            "en": "Get account"
+          },
+          "role": "health"
+        },
+        "get_billing": {
+          "server": "aliyun",
+          "risk": "read",
+          "label": {
+            "zh": "查看费用",
+            "en": "Get billing"
+          },
+        "role": "billing",
+        "topUpUrl": "https://usercenter2.aliyun.com/finance/fund-management/recharge"
+        },
+        "list_resources": {
+          "server": "aliyun",
+          "risk": "read",
+          "label": {
+            "zh": "查看资源",
+            "en": "List resources"
+          },
+          "role": "resources"
+        },
+        "list_network": {
+          "server": "aliyun",
+          "risk": "read",
+          "label": {
+            "zh": "查看网络",
+            "en": "List networks"
+          }
+        },
+        "quote_server": {
+          "server": "aliyun",
+          "risk": "read",
+          "label": {
+            "zh": "查看服务器报价",
+            "en": "Quote server"
+          },
+          "role": "quote_server"
+        },
+        "ensure_network": {
+          "server": "aliyun",
+          "risk": "write",
+          "label": {
+            "zh": "准备网络",
+            "en": "Prepare network"
+          },
+          "reconcilable": true
+        },
+        "create_server": {
+          "server": "aliyun",
+          "timeoutSec": 45,
+          "risk": "cost",
+          "label": {
+            "zh": "创建服务器",
+            "en": "Create server"
+          },
+          "previewTool": "quote_server",
+          "reconcilable": true,
+          "creates": ["server", "disk", "ip", "security_group"],
+          "role": "create_server"
+        },
+        "stop_server": {
+          "resourceAction": {
+            "action": "stop",
+            "kinds": [
+              "server"
+            ],
+            "arguments": {
+              "instanceId": "$id",
+              "region": "$region"
+            }
+          },
+          "server": "aliyun",
+          "risk": "write",
+          "label": {
+            "zh": "停止服务器",
+            "en": "Stop server"
+          },
+          "reconcilable": true
+        },
+        "preview_start_server": {
+          "server": "aliyun",
+          "risk": "read",
+          "label": {
+            "zh": "预览服务器开机费用",
+            "en": "Preview server start"
+          }
+        },
+        "start_server": {
+          "resourceAction": {
+            "action": "start",
+            "kinds": [
+              "server"
+            ],
+            "arguments": {
+              "instanceId": "$id",
+              "region": "$region"
+            }
+          },
+          "server": "aliyun",
+          "risk": "cost",
+          "label": {
+            "zh": "启动服务器",
+            "en": "Start server"
+          },
+          "previewTool": "preview_start_server",
+          "reconcilable": true
+        },
+        "preview_release_server": {
+          "server": "aliyun",
+          "risk": "read",
+          "label": {
+            "zh": "查看释放清单",
+            "en": "Preview server release"
+          },
+          "role": "release_preview"
+        },
+        "release_server": {
+          "resourceAction": {
+            "action": "release",
+            "kinds": [
+              "server"
+            ],
+            "arguments": {
+              "instanceId": "$id",
+              "region": "$region"
+            }
+          },
+          "server": "aliyun",
+          "timeoutSec": 45,
+          "risk": "delete",
+          "label": {
+            "zh": "释放服务器",
+            "en": "Release server"
+          },
+          "previewTool": "preview_release_server",
+          "reconcilable": true,
+          "role": "release_server"
+        },
+        "list_dns_records": {
+          "server": "aliyun",
+          "risk": "read",
+          "label": {
+            "zh": "查看解析记录",
+            "en": "List DNS records"
+          }
+        },
+        "check_ingress_profile": {
+          "server": "aliyun",
+          "risk": "read",
+          "label": {
+            "zh": "核对网站入站地址",
+            "en": "Check website ingress"
+          }
+        },
+        "preview_sync_ingress_profile": {
+          "server": "aliyun",
+          "risk": "read",
+          "label": {
+            "zh": "预览网站来源地址更新",
+            "en": "Preview website source update"
+          },
+          "internal": true
+        },
+        "sync_ingress_profile": {
+          "server": "aliyun",
+          "risk": "write",
+          "label": {
+            "zh": "更新网站来源地址",
+            "en": "Update website source addresses"
+          },
+          "previewTool": "preview_sync_ingress_profile",
+          "confirmWrite": true
+        },
+        "preview_associate_eip": {
+          "server": "aliyun",
+          "risk": "read",
+          "label": {
+            "zh": "预览固定公网 IP 绑定",
+            "en": "Preview fixed public IP attachment"
+          },
+          "internal": true
+        },
+        "associate_eip": {
+          "server": "aliyun",
+          "risk": "write",
+          "label": {
+            "zh": "绑定固定公网 IP",
+            "en": "Attach fixed public IP"
+          },
+          "previewTool": "preview_associate_eip",
+          "confirmWrite": true
+        },
+        "reconcile": {
+          "server": "aliyun",
+          "risk": "read",
+          "label": {
+            "zh": "核对操作结果",
+            "en": "Reconcile operation"
+          },
+          "internal": true
+        }
+      },
+      "reconcileTool": "reconcile",
+      "connect": {
+        "site": {
+          "id": "aliyun",
+          "name": {
+            "zh": "阿里云",
+            "en": "Alibaba Cloud"
+          }
+        },
+        "methods": [
+          {
+            "id": "access_key",
+            "type": "secret",
+            "label": {
+              "zh": "访问密钥",
+              "en": "AccessKey"
+            },
+            "help": {
+              "zh": "填子账号的访问密钥，不要用主账号的。",
+              "en": "Enter a RAM user’s key, not your main account’s."
+            },
+            "guide": {
+              "ways": [
+                {
+                  "title": {
+                    "zh": "用脚本（推荐）",
+                    "en": "Use a script (recommended)"
+                  },
+                  "steps": [
+                    {
+                      "text": {
+                        "zh": "用主账号，或能管理子账号的账号，打开阿里云的网页命令行。免费，不用装东西。",
+                        "en": "Open Alibaba Cloud’s web terminal with your main account, or one that can manage RAM users. It’s free and there’s nothing to install."
+                      },
+                      "link": {
+                        "label": {
+                          "zh": "打开 Cloud Shell",
+                          "en": "Open Cloud Shell"
+                        },
+                        "url": "https://shell.aliyun.com"
+                      }
+                    },
+                    {
+                      "text": {
+                        "zh": "复制这段脚本，粘进去，按回车。它只建一个新的子账号，加上插件要用的 5 项权限，再建一份密钥，不动你已有的子账号。",
+                        "en": "Copy this script, paste it in and press Enter. It creates one new RAM user, adds the 5 permissions the plugin needs, then creates a key. Your existing RAM users aren’t touched."
+                      },
+                      "code": {
+                        "zh": "(\nU=kite-ops  # 子账号的名字\nTAG=made-for-kite\nstop() { echo \"停在：$1。原因见上面一行。处理好后把整段再运行一次，做过的不会重做。\"; exit 1; }\n\n# 1. 建一个子账号，不开控制台登录\nif INFO=$(aliyun ram GetUser --UserName \"$U\" 2>/dev/null); then\n  [ \"$(echo \"$INFO\" | jq -r .User.Comments)\" = \"$TAG\" ] || { echo \"已经有一个叫 $U 的子账号，不是这段脚本建的，没有动它。把 U= 后面的名字换一个，再运行一次。\"; exit 1; }\nelse\n  aliyun ram CreateUser --UserName \"$U\" --DisplayName Kite --Comments \"$TAG\" >/dev/null || stop \"建子账号\"\nfi\n\n# 2. 加上 5 项权限，已有的跳过\nHAVE=$(aliyun ram ListPoliciesForUser --UserName \"$U\") || stop \"查看权限\"\nfor P in AliyunECSFullAccess AliyunVPCFullAccess AliyunEIPFullAccess AliyunBSSReadOnlyAccess AliyunDNSReadOnlyAccess; do\n  echo \"$HAVE\" | grep -q \"\\\"$P\\\"\" && continue\n  aliyun ram AttachPolicyToUser --PolicyType System --PolicyName \"$P\" --UserName \"$U\" >/dev/null || stop \"加权限 $P\"\ndone\n\n# 3. 还没有密钥时才建一份\nKEYS=$(aliyun ram ListAccessKeys --UserName \"$U\") || stop \"查看密钥\"\nN=$(echo \"$KEYS\" | jq -e '.AccessKeys.AccessKey | arrays | length') && [ -n \"$N\" ] || stop \"查看密钥\"\n[ \"$N\" = 0 ] || { echo \"权限已经齐了。这个子账号已有密钥，没有再建。Secret 只在新建时显示一次，找不到了就去控制台删掉旧的，再运行一次。\"; exit 0; }\nKEY=$(aliyun ram CreateAccessKey --UserName \"$U\") || stop \"建密钥\"\nSHOW=$(echo \"$KEY\" | jq -er '.AccessKey | select((.AccessKeyId // \"\") != \"\" and (.AccessKeySecret // \"\") != \"\") | \"AccessKey ID: \\(.AccessKeyId)\\nAccessKey Secret: \\(.AccessKeySecret)\"') && [ -n \"$SHOW\" ] || stop \"显示密钥\"\necho \"$SHOW\"\necho \"把上面两行填到云鸢，连接成功后再输入 clear 清屏。不要截图外传，也不要贴给智能体。\"\n)",
+                        "en": "(\nU=kite-ops  # name of the RAM user\nTAG=made-for-kite\nstop() { echo \"Stopped at: $1. See the reason above. Fix it and run the whole script again. Finished steps are skipped.\"; exit 1; }\n\n# 1. Create a RAM user without console sign-in\nif INFO=$(aliyun ram GetUser --UserName \"$U\" 2>/dev/null); then\n  [ \"$(echo \"$INFO\" | jq -r .User.Comments)\" = \"$TAG\" ] || { echo \"A RAM user named $U already exists and was not made by this script, so nothing was changed. Change the name after U= and run it again.\"; exit 1; }\nelse\n  aliyun ram CreateUser --UserName \"$U\" --DisplayName Kite --Comments \"$TAG\" >/dev/null || stop \"create the RAM user\"\nfi\n\n# 2. Add the 5 permissions, skipping any it already has\nHAVE=$(aliyun ram ListPoliciesForUser --UserName \"$U\") || stop \"check permissions\"\nfor P in AliyunECSFullAccess AliyunVPCFullAccess AliyunEIPFullAccess AliyunBSSReadOnlyAccess AliyunDNSReadOnlyAccess; do\n  echo \"$HAVE\" | grep -q \"\\\"$P\\\"\" && continue\n  aliyun ram AttachPolicyToUser --PolicyType System --PolicyName \"$P\" --UserName \"$U\" >/dev/null || stop \"add permission $P\"\ndone\n\n# 3. Create a key only if there is none yet\nKEYS=$(aliyun ram ListAccessKeys --UserName \"$U\") || stop \"check keys\"\nN=$(echo \"$KEYS\" | jq -e '.AccessKeys.AccessKey | arrays | length') && [ -n \"$N\" ] || stop \"check keys\"\n[ \"$N\" = 0 ] || { echo \"All permissions are in place. This RAM user already has a key, so no new one was created. The secret is shown only once. If you lost it, delete the old key in the console and run this again.\"; exit 0; }\nKEY=$(aliyun ram CreateAccessKey --UserName \"$U\") || stop \"create the key\"\nSHOW=$(echo \"$KEY\" | jq -er '.AccessKey | select((.AccessKeyId // \"\") != \"\" and (.AccessKeySecret // \"\") != \"\") | \"AccessKey ID: \\(.AccessKeyId)\\nAccessKey Secret: \\(.AccessKeySecret)\"') && [ -n \"$SHOW\" ] || stop \"show the key\"\necho \"$SHOW\"\necho \"Enter the two lines above in Kite. Once it is connected, type clear. Do not share a screenshot of them or paste them to an agent.\"\n)"
+                      }
+                    },
+                    {
+                      "text": {
+                        "zh": "最后会显示 AccessKey ID 和 AccessKey Secret，把它们填到这个页面。",
+                        "en": "The AccessKey ID and AccessKey Secret appear at the end. Enter them on this page."
+                      }
+                    },
+                    {
+                      "text": {
+                        "zh": "连接成功后，在命令行输入 clear 清屏。这两行不要截图外传，也不要贴给智能体。",
+                        "en": "Once it’s connected, type clear in the terminal. Don’t share a screenshot of those two lines or paste them to an agent."
+                      }
+                    }
+                  ]
+                },
+                {
+                  "title": {
+                    "zh": "手动",
+                    "en": "By hand"
+                  },
+                  "steps": [
+                    {
+                      "text": {
+                        "zh": "用主账号，或能管理子账号的账号，打开控制台，进「身份管理 → 用户」，点「创建用户」。",
+                        "en": "Open the console with your main account, or one that can manage RAM users. Go to Identities → Users and select Create User."
+                      },
+                      "link": {
+                        "label": {
+                          "zh": "打开访问控制",
+                          "en": "Open RAM"
+                        },
+                        "url": "https://ram.console.aliyun.com/"
+                      }
+                    },
+                    {
+                      "text": {
+                        "zh": "名字填 kite-ops。访问方式只勾「使用永久 AccessKey 访问」和「我确认必须创建 AccessKey」，不要勾「控制台访问」。",
+                        "en": "Name it kite-ops. For access, select only Permanent AccessKey and “I confirm that I must create an AccessKey”. Leave Console Access off."
+                      }
+                    },
+                    {
+                      "text": {
+                        "zh": "建好后，把 AccessKey ID 和 AccessKey Secret 填到这个页面。Secret 只显示这一次。",
+                        "en": "Enter the AccessKey ID and AccessKey Secret on this page. The secret is shown only once."
+                      }
+                    },
+                    {
+                      "text": {
+                        "zh": "回到用户列表，点这个用户右边的「新增授权」，在系统策略里选上这 5 项，再点「确认新增授权」。",
+                        "en": "Back in the user list, add permissions to this user and select these 5 system policies."
+                      },
+                      "code": {
+                        "zh": "AliyunECSFullAccess\nAliyunVPCFullAccess\nAliyunEIPFullAccess\nAliyunBSSReadOnlyAccess\nAliyunDNSReadOnlyAccess",
+                        "en": "AliyunECSFullAccess\nAliyunVPCFullAccess\nAliyunEIPFullAccess\nAliyunBSSReadOnlyAccess\nAliyunDNSReadOnlyAccess"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "credentialType": "access_key",
+            "fields": [
+              {
+                "key": "access_key_id",
+                "label": {
+                  "zh": "AccessKey ID",
+                  "en": "AccessKey ID"
+                },
+                "secret": false,
+                "vaultField": "access_key_id"
+              },
+              {
+                "key": "access_key_secret",
+                "label": {
+                  "zh": "AccessKey Secret",
+                  "en": "AccessKey Secret"
+                },
+                "secret": true,
+                "vaultField": "secret"
+              }
+            ],
+            "delivery": {
+              "mode": "handoff"
+            }
+          }
+        ]
+      }
+    }
+  }
+}
