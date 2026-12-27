@@ -109,8 +109,11 @@ func TestCheckAppsGuardsViews(t *testing.T) {
 			packages := make(map[string][]byte)
 			var artifacts []artifact
 			for i, shown := range tc.views {
-				body := duplicateZIP(t, map[string][]byte{"plugin.json": packaged, "mcp.json": mcp, appViewPath: shown},
-					tc.duplicated, []byte("other bytes"))
+				entries := map[string][]byte{"plugin.json": packaged, "mcp.json": mcp, appViewPath: shown}
+				if needsGuide(tc.manifest) {
+					entries["skills/"+name+"/SKILL.md"] = []byte("guide")
+				}
+				body := duplicateZIP(t, entries, tc.duplicated, []byte("other bytes"))
 				file := fmt.Sprintf("%s-%d.zip", name, i)
 				artifacts = append(artifacts, artifact{
 					Platform: fmt.Sprintf("platform-%d", i),

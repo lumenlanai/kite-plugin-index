@@ -60,6 +60,9 @@ Official plugins may omit icons. A plugin may include `assets/icon.svg` or
 `assets/icon.png`, and any icons it includes must pass validation for the
 directory to publish.
 
+From protocol 1.3, a release with tools or an app must ship one `skills/<name>/SKILL.md` in every
+package.
+
 For every added release, `indextool check-packages` downloads each platform package once. Each
 package must carry the registered `plugin.json` byte for byte, and no entry that is read (the
 manifest, `mcp.json`, a view) may appear twice in the archive. Apps (plugins with an `app`

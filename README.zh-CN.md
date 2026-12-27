@@ -44,6 +44,8 @@
 在仓库根目录运行 `go test ./...` 和 `go run ./cmd/indextool verify`。
 官方插件可以省略图标。图标可用 `assets/icon.svg` 或 `assets/icon.png`，带了的须通过校验，目录才能发布。
 
+协议 1.3 起，带工具或应用的版本，每个安装包里都要有一份 `skills/<名字>/SKILL.md`。
+
 对每个新增版本，`indextool check-packages` 把各平台安装包各下载一次。每个包里的 `plugin.json`
 必须与登记的逐字节一致，被读取的条目（清单、`mcp.json`、视图）在压缩包里不得出现两次。带 `app`
 段的应用还要：各平台的视图文件逐字节一致并通过契约测试的应用检查。声明了 `dependencies`
