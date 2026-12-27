@@ -42,7 +42,7 @@ func (f packageFetcher) checkApps(releases []releaseSource) error {
 }
 
 // checkPackages downloads every platform package of the releases once. Each package must carry the
-// registered plugin.json byte for byte; then, for a release that declares an app, all platforms must
+// registered plugin.json byte for byte and the guide its protocol requires; then, for a release that declares an app, all platforms must
 // carry byte-identical view files that pass the contract suite's app checks. With icons set it also
 // runs the icon checks on the same download.
 func (f packageFetcher) checkPackages(releases []releaseSource, icons bool) error {
@@ -64,6 +64,11 @@ func (f packageFetcher) checkPackages(releases []releaseSource, icons bool) erro
 			}
 			if !bytes.Equal(registered, release.Manifest) {
 				return fail(fmt.Errorf("plugin.json in the package differs from the registered manifest"))
+			}
+			if needsGuide(release.Manifest) {
+				if err := checkGuide(index); err != nil {
+					return fail(err)
+				}
 			}
 			if icons {
 				found, err := packageIcons(body)
