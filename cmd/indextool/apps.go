@@ -155,8 +155,9 @@ func checkAppPackage(index zipIndex, release releaseSource) (map[string][]byte, 
 			expanded[selector] = true
 		}
 	}
-	// An app with dependencies uses their tools, so it may have none of its own.
-	if len(expanded) == 0 && !delegated && len(m.Dependencies) == 0 {
+	// An app with dependencies uses their tools, and one with permissions gets
+	// the tools they open, so either may have none of its own.
+	if len(expanded) == 0 && !delegated && len(m.Dependencies) == 0 && len(m.App.Permissions) == 0 {
 		return nil, fmt.Errorf("app uses expands to no tools")
 	}
 	for name := range expanded {

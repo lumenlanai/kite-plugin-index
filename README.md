@@ -47,8 +47,8 @@ either of them.
 
 Publish 1.2 releases only after the Kite core 0.52 release is available. Protocol 1.3
 needs Kite core 0.53. A 1.3 release may be listed before that core release is final:
-cores up to 0.52 do not offer it, and a 0.53 release candidate does. Listing a name
-reserves it in every later directory, even after its versions are removed.
+cores up to 0.52 do not offer it, and a 0.53 release candidate does. Protocol 1.4
+needs Kite core 0.54. Listing a name reserves it in every later directory, even after its versions are removed.
 
 Submit public plugin material through a pull request. Keep internal addresses,
 credentials and private Skills out of these files.
@@ -67,8 +67,9 @@ For every added release, `indextool check-packages` downloads each platform pack
 package must carry the registered `plugin.json` byte for byte, and no entry that is read (the
 manifest, `mcp.json`, a view) may appear twice in the archive. Apps (plugins with an `app`
 section) get more: all platforms carry byte-identical view files that pass the contract suite's
-app checks. An app that declares `dependencies` may use only their tools and list none of its
-own in `uses`. Only a package listed in `core-apps.json` and taken from a core release may be a
+app checks. An app that declares `dependencies` may use only their tools, and an app that declares
+`permissions` gets the tools they open; either may list no tools of its own in `uses`. Only a
+package listed in `core-apps.json` and taken from a core release may be a
 bundled app (`"source": "builtin"`); its views must be built with the Kite app UI library, so the root element of each
 view carries `data-kite-ui`. A manual run of the publication workflow is a rehearsal that stops
 before signing and uploading.
