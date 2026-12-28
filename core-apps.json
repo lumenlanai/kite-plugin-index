@@ -1,5 +1,5 @@
 [
-  {"name": "delivery", "coreTag": "v0.54.0"},
-  {"name": "ops", "coreTag": "v0.54.0"},
-  {"name": "release", "coreTag": "v0.54.0"}
+  {"name": "delivery", "coreTag": "v0.54.1"},
+  {"name": "ops", "coreTag": "v0.54.1"},
+  {"name": "release", "coreTag": "v0.54.1"}
 ]
