@@ -56,6 +56,12 @@ func TestCheckAppsGuardsViews(t *testing.T) {
 	if bytes.Equal(independent, composed) {
 		t.Fatal("a fixture edit did not apply")
 	}
+	// A protocol 1.4 app may get the tools it needs from its permissions.
+	permissionUses := []byte(`{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"peeknote","version":"1.0.0",
+		"extensions":{"com.lumenlan.kite":{"protocol":"1.4","toolPrefix":"peeknote","category":"product",
+		"displayName":{"zh":"速记","en":"Peeknote"},
+		"description":{"zh":"整理笔记","en":"Sort notes"},
+		"app":{"views":[{"name":"main","file":"com.lumenlan.kite/ui/main.html","title":{"zh":"速记","en":"Peeknote"}}],"entry":"main","uses":[],"permissions":["ops_view","ops_act"]}}}}`)
 	for _, tc := range []struct {
 		name       string
 		source     string
@@ -68,6 +74,7 @@ func TestCheckAppsGuardsViews(t *testing.T) {
 	}{
 		{name: "official app", source: "official", manifest: pluginJSON, views: [][]byte{view, view}},
 		{name: "official app on protocol 1.2", source: "official", manifest: protocol12, views: [][]byte{view}},
+		{name: "official app on protocol 1.4 with permissions", source: "official", manifest: permissionUses, views: [][]byte{view}},
 		{name: "official app without the marker", source: "official", manifest: pluginJSON, views: [][]byte{withoutMarker}},
 		{name: "app that only uses its dependencies", source: "official", manifest: composed, views: [][]byte{view}},
 		{name: "app with no tools and no dependencies", source: "official", manifest: independent, views: [][]byte{view},
@@ -99,7 +106,7 @@ func TestCheckAppsGuardsViews(t *testing.T) {
 				name, directory, mcp = "ops", "/lumenlanai/kite/releases/download/v0.51.0/", opsMCP
 				extra = `,"origin":"core-release","coreTag":"v0.51.0"`
 			}
-			if bytes.Equal(tc.manifest, composed) || bytes.Equal(tc.manifest, independent) {
+			if bytes.Equal(tc.manifest, composed) || bytes.Equal(tc.manifest, independent) || bytes.Equal(tc.manifest, permissionUses) {
 				mcp = opsMCP // no servers of its own
 			}
 			packaged := tc.manifest
