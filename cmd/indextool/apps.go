@@ -42,9 +42,10 @@ func (f packageFetcher) checkApps(releases []releaseSource) error {
 }
 
 // checkPackages downloads every platform package of the releases once. Each package must carry the
-// registered plugin.json byte for byte and the guide its protocol requires; then, for a release that declares an app, all platforms must
-// carry byte-identical view files that pass the contract suite's app checks. With icons set it also
-// runs the icon checks on the same download.
+// registered plugin.json byte for byte and the guide its protocol requires. From protocol 1.5 every
+// package is parsed by the contract suite, including non-app plugins with notify; for a release that
+// declares an app, all platforms must carry byte-identical view files that pass the app checks. With
+// icons set it also runs the icon checks on the same download.
 func (f packageFetcher) checkPackages(releases []releaseSource, icons bool) error {
 	for _, release := range releases {
 		var referenceIcons, referenceViews map[string][]byte
@@ -82,6 +83,15 @@ func (f packageFetcher) checkPackages(releases []releaseSource, icons bool) erro
 				}
 			}
 			if !hasApp(release.Manifest) {
+				if protocolAtLeast(release.Protocol, 5) || manifestProtocolAtLeast(release.Manifest, 5) {
+					mcpJSON, err := index.read("mcp.json", maxPackageJSONBytes)
+					if err != nil {
+						return fail(err)
+					}
+					if _, err := manifest.Parse(release.Manifest, mcpJSON); err != nil {
+						return fail(fmt.Errorf("invalid plugin package: %w", err))
+					}
+				}
 				continue
 			}
 			views, err := checkAppPackage(index, release)
@@ -155,9 +165,10 @@ func checkAppPackage(index zipIndex, release releaseSource) (map[string][]byte, 
 			expanded[selector] = true
 		}
 	}
-	// An app with dependencies uses their tools, and one with permissions gets
-	// the tools they open, so either may have none of its own.
-	if len(expanded) == 0 && !delegated && len(m.Dependencies) == 0 && len(m.App.Permissions) == 0 {
+	// An app with dependencies uses their tools, one with permissions gets
+	// the tools they open, and one with file handlers opens files, so each may
+	// have none of its own.
+	if len(expanded) == 0 && !delegated && len(m.Dependencies) == 0 && len(m.App.Permissions) == 0 && len(m.App.FileHandlers) == 0 {
 		return nil, fmt.Errorf("app uses expands to no tools")
 	}
 	for name := range expanded {

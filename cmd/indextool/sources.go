@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -11,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -212,12 +214,15 @@ func readRelease(dir, name, version string, apps []string) (releaseSource, error
 func checkRelease(data, manifest []byte, name, version string, apps []string) (releaseSource, error) {
 	var release struct {
 		releaseID
-		Protocol       string     `json:"protocol"`
-		Source         string     `json:"source"`
-		Origin         string     `json:"origin"`
-		CoreTag        string     `json:"coreTag"`
-		ManifestSHA256 string     `json:"manifestSha256"`
-		Artifacts      []artifact `json:"artifacts"`
+		Protocol       string          `json:"protocol"`
+		Source         string          `json:"source"`
+		Origin         string          `json:"origin"`
+		CoreTag        string          `json:"coreTag"`
+		ManifestSHA256 string          `json:"manifestSha256"`
+		Artifacts      []artifact      `json:"artifacts"`
+		App            json.RawMessage `json:"app"`
+		FileExtensions json.RawMessage `json:"fileExtensions"`
+		NotifyEvents   json.RawMessage `json:"notifyEvents"`
 	}
 	if err := json.Unmarshal(data, &release); err != nil {
 		return releaseSource{}, fmt.Errorf("decode release.json: %w", err)
@@ -236,6 +241,9 @@ func checkRelease(data, manifest []byte, name, version string, apps []string) (r
 	}
 	if manifestVersion != version {
 		return releaseSource{}, fmt.Errorf("plugin.json version must match %s", version)
+	}
+	if err := checkReleaseMetadata(release.App, release.FileExtensions, release.NotifyEvents, manifest); err != nil {
+		return releaseSource{}, err
 	}
 	if (release.Source != "official" && release.Source != "builtin") ||
 		!protocolPattern.MatchString(release.Protocol) || len(release.Artifacts) == 0 {
@@ -320,6 +328,128 @@ func readManifest(data []byte, name string) (reservedName, string, error) {
 		return reservedName{}, "", fmt.Errorf("invalid plugin.json name or toolPrefix for %s", name)
 	}
 	return identity, manifest.Version, nil
+}
+
+// manifestIndexMetadata is what a release's optional index metadata must say about its manifest.
+type manifestIndexMetadata struct {
+	app            bool
+	fileExtensions []string
+	notifyEvents   []string
+}
+
+// checkReleaseMetadata checks the optional index metadata fields a 1.5 release.json may carry.
+// An omitted field stays omitted; a present field must agree with the registered manifest.
+func checkReleaseMetadata(appRaw, extensionsRaw, eventsRaw, manifestJSON []byte) error {
+	if appRaw == nil && extensionsRaw == nil && eventsRaw == nil {
+		return nil
+	}
+	expected, err := readIndexMetadata(manifestJSON)
+	if err != nil {
+		return fmt.Errorf("read plugin.json index metadata: %w", err)
+	}
+	if appRaw != nil {
+		var app bool
+		if err := decodeMetadataValue(appRaw, &app); err != nil {
+			return fmt.Errorf("release.json app must be a boolean")
+		}
+		if app != expected.app {
+			return fmt.Errorf("release.json app must match plugin.json (want %t)", expected.app)
+		}
+	}
+	if extensionsRaw != nil {
+		var extensions []string
+		if err := decodeMetadataValue(extensionsRaw, &extensions); err != nil {
+			return fmt.Errorf("release.json fileExtensions must be an array of strings")
+		}
+		if got := canonicalList(extensions); !slices.Equal(got, expected.fileExtensions) {
+			return fmt.Errorf("release.json fileExtensions must match app.fileHandlers extensions %v", expected.fileExtensions)
+		}
+	}
+	if eventsRaw != nil {
+		var events []string
+		if err := decodeMetadataValue(eventsRaw, &events); err != nil {
+			return fmt.Errorf("release.json notifyEvents must be an array of strings")
+		}
+		if !slices.Equal(events, expected.notifyEvents) {
+			return fmt.Errorf("release.json notifyEvents must match notify.events %v", expected.notifyEvents)
+		}
+	}
+	return nil
+}
+
+func decodeMetadataValue(raw json.RawMessage, value any) error {
+	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		return fmt.Errorf("null is not a value")
+	}
+	return json.Unmarshal(raw, value)
+}
+
+// readIndexMetadata reads the protocol 1.5 fields the directory caches about a manifest.
+// Before 1.5 the manifest parser drops notify and app.fileHandlers, so they read as empty.
+func readIndexMetadata(manifestJSON []byte) (manifestIndexMetadata, error) {
+	var plugin struct {
+		Extensions struct {
+			Kite struct {
+				Protocol string `json:"protocol"`
+				App      *struct {
+					FileHandlers []struct {
+						Extensions []string `json:"extensions"`
+					} `json:"fileHandlers"`
+				} `json:"app"`
+				Notify *struct {
+					Events []string `json:"events"`
+				} `json:"notify"`
+			} `json:"com.lumenlan.kite"`
+		} `json:"extensions"`
+	}
+	if err := json.Unmarshal(manifestJSON, &plugin); err != nil {
+		return manifestIndexMetadata{}, err
+	}
+	meta := manifestIndexMetadata{app: hasApp(manifestJSON)}
+	kite := plugin.Extensions.Kite
+	if !protocolAtLeast(kite.Protocol, 5) {
+		return meta, nil
+	}
+	if kite.App != nil {
+		var extensions []string
+		for _, handler := range kite.App.FileHandlers {
+			extensions = append(extensions, handler.Extensions...)
+		}
+		meta.fileExtensions = canonicalList(extensions)
+	}
+	if kite.Notify != nil {
+		meta.notifyEvents = slices.Clone(kite.Notify.Events)
+	}
+	return meta, nil
+}
+
+func canonicalList(values []string) []string {
+	out := slices.Clone(values)
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+func protocolAtLeast(protocol string, minor int) bool {
+	match := protocolPattern.FindStringSubmatch(protocol)
+	if match == nil || match[1] != "1" {
+		return false
+	}
+	got, err := strconv.Atoi(match[2])
+	return err == nil && got >= minor
+}
+
+func manifestProtocolAtLeast(manifestJSON []byte, minor int) bool {
+	var plugin struct {
+		Extensions struct {
+			Kite struct {
+				Protocol string `json:"protocol"`
+			} `json:"com.lumenlan.kite"`
+		} `json:"extensions"`
+	}
+	if json.Unmarshal(manifestJSON, &plugin) != nil {
+		return false
+	}
+	return protocolAtLeast(plugin.Extensions.Kite.Protocol, minor)
 }
 
 func validVersion(version string) bool {
