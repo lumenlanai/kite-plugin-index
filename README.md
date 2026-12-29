@@ -40,8 +40,9 @@ version at such a build fails `check-immutable`, so leave its `coreTag` as it is
 The directory has two release lists. `plugins` holds releases on protocol 1.0 and
 1.1. Releases on protocol 1.2 and later are listed in `protocolReleases`, keyed by
 protocol, because Kite core 0.51 and earlier read only `plugins` and cannot install
-them. Newer cores read both and offer only the protocols they support. The directory tool chooses the list from `protocol` in `release.json`; source
-files, signatures, file names and addresses are the same for both. A name and version
+them. Newer cores read both and offer only the protocols they support. The directory tool requires a
+valid `protocol` in both `release.json` and `plugin.json` and checks that they match; it chooses the
+list from that protocol. Source files, signatures, file names and addresses are the same for both. A name and version
 may appear only once across the two lists, and published releases stay unchanged in
 either of them.
 

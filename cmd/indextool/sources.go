@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"io/fs"
 	"net/url"
 	"os"
@@ -212,6 +213,9 @@ func readRelease(dir, name, version string, apps []string) (releaseSource, error
 
 // checkRelease checks one release from the bytes of its release.json and plugin.json.
 func checkRelease(data, manifest []byte, name, version string, apps []string) (releaseSource, error) {
+	if err := checkUniqueJSONKeys(data); err != nil {
+		return releaseSource{}, fmt.Errorf("release.json: %w", err)
+	}
 	var release struct {
 		releaseID
 		Protocol       string          `json:"protocol"`
@@ -242,12 +246,24 @@ func checkRelease(data, manifest []byte, name, version string, apps []string) (r
 	if manifestVersion != version {
 		return releaseSource{}, fmt.Errorf("plugin.json version must match %s", version)
 	}
+	if _, ok := protocolMinor(release.Protocol); !ok {
+		return releaseSource{}, fmt.Errorf("release.json protocol %q is unsupported or invalid", release.Protocol)
+	}
+	manifestProtocol, err := readManifestProtocol(manifest)
+	if err != nil {
+		return releaseSource{}, err
+	}
+	if _, ok := protocolMinor(manifestProtocol); !ok {
+		return releaseSource{}, fmt.Errorf("plugin.json protocol %q is unsupported or invalid", manifestProtocol)
+	}
+	if release.Protocol != manifestProtocol {
+		return releaseSource{}, fmt.Errorf("release.json protocol %q must match plugin.json protocol %q", release.Protocol, manifestProtocol)
+	}
 	if err := checkReleaseMetadata(release.App, release.FileExtensions, release.NotifyEvents, manifest); err != nil {
 		return releaseSource{}, err
 	}
-	if (release.Source != "official" && release.Source != "builtin") ||
-		!protocolPattern.MatchString(release.Protocol) || len(release.Artifacts) == 0 {
-		return releaseSource{}, fmt.Errorf("invalid release.json source, protocol or artifacts")
+	if (release.Source != "official" && release.Source != "builtin") || len(release.Artifacts) == 0 {
+		return releaseSource{}, fmt.Errorf("invalid release.json source or artifacts")
 	}
 	if release.Origin != "" || release.CoreTag != "" {
 		if release.Origin != originCoreRelease || !coreTagPattern.MatchString(release.CoreTag) ||
@@ -310,6 +326,23 @@ func readBuiltin(dir, name string) (builtinSource, error) {
 	return builtinSource{Entry: builtinEntry{Name: name, Editions: editions}, Identity: identity}, nil
 }
 
+func readManifestProtocol(data []byte) (string, error) {
+	var manifest struct {
+		Extensions struct {
+			Kite struct {
+				Protocol *string `json:"protocol"`
+			} `json:"com.lumenlan.kite"`
+		} `json:"extensions"`
+	}
+	if err := json.Unmarshal(data, &manifest); err != nil {
+		return "", fmt.Errorf("decode plugin.json protocol: %w", err)
+	}
+	if manifest.Extensions.Kite.Protocol == nil || strings.TrimSpace(*manifest.Extensions.Kite.Protocol) == "" {
+		return "", fmt.Errorf("plugin.json protocol is missing")
+	}
+	return *manifest.Extensions.Kite.Protocol, nil
+}
+
 func readManifest(data []byte, name string) (reservedName, string, error) {
 	var manifest struct {
 		Name       string `json:"name"`
@@ -361,8 +394,8 @@ func checkReleaseMetadata(appRaw, extensionsRaw, eventsRaw, manifestJSON []byte)
 		if err := decodeMetadataValue(extensionsRaw, &extensions); err != nil {
 			return fmt.Errorf("release.json fileExtensions must be an array of strings")
 		}
-		if got := canonicalList(extensions); !slices.Equal(got, expected.fileExtensions) {
-			return fmt.Errorf("release.json fileExtensions must match app.fileHandlers extensions %v", expected.fileExtensions)
+		if !slices.Equal(extensions, expected.fileExtensions) {
+			return fmt.Errorf("release.json fileExtensions must match app.fileHandlers extensions %v in sorted unique order", expected.fileExtensions)
 		}
 	}
 	if eventsRaw != nil {
@@ -385,40 +418,50 @@ func decodeMetadataValue(raw json.RawMessage, value any) error {
 }
 
 // readIndexMetadata reads the protocol 1.5 fields the directory caches about a manifest.
-// Before 1.5 the manifest parser drops notify and app.fileHandlers, so they read as empty.
+// Before 1.5 the manifest parser drops notify and app.fileHandlers, so they read as empty and
+// are not decoded with their 1.5 shapes.
 func readIndexMetadata(manifestJSON []byte) (manifestIndexMetadata, error) {
-	var plugin struct {
+	var head struct {
 		Extensions struct {
 			Kite struct {
-				Protocol string `json:"protocol"`
-				App      *struct {
-					FileHandlers []struct {
-						Extensions []string `json:"extensions"`
-					} `json:"fileHandlers"`
-				} `json:"app"`
-				Notify *struct {
-					Events []string `json:"events"`
-				} `json:"notify"`
+				Protocol string          `json:"protocol"`
+				App      json.RawMessage `json:"app"`
+				Notify   json.RawMessage `json:"notify"`
 			} `json:"com.lumenlan.kite"`
 		} `json:"extensions"`
 	}
-	if err := json.Unmarshal(manifestJSON, &plugin); err != nil {
+	if err := json.Unmarshal(manifestJSON, &head); err != nil {
 		return manifestIndexMetadata{}, err
 	}
 	meta := manifestIndexMetadata{app: hasApp(manifestJSON)}
-	kite := plugin.Extensions.Kite
-	if !protocolAtLeast(kite.Protocol, 5) {
+	kite := head.Extensions.Kite
+	minor, ok := protocolMinor(kite.Protocol)
+	if !ok || minor < 5 {
 		return meta, nil
 	}
-	if kite.App != nil {
+	if kite.App != nil && !bytes.Equal(bytes.TrimSpace(kite.App), []byte("null")) {
+		var app struct {
+			FileHandlers []struct {
+				Extensions []string `json:"extensions"`
+			} `json:"fileHandlers"`
+		}
+		if err := json.Unmarshal(kite.App, &app); err != nil {
+			return manifestIndexMetadata{}, fmt.Errorf("app: %w", err)
+		}
 		var extensions []string
-		for _, handler := range kite.App.FileHandlers {
+		for _, handler := range app.FileHandlers {
 			extensions = append(extensions, handler.Extensions...)
 		}
 		meta.fileExtensions = canonicalList(extensions)
 	}
-	if kite.Notify != nil {
-		meta.notifyEvents = slices.Clone(kite.Notify.Events)
+	if kite.Notify != nil && !bytes.Equal(bytes.TrimSpace(kite.Notify), []byte("null")) {
+		var notify struct {
+			Events []string `json:"events"`
+		}
+		if err := json.Unmarshal(kite.Notify, &notify); err != nil {
+			return manifestIndexMetadata{}, fmt.Errorf("notify: %w", err)
+		}
+		meta.notifyEvents = slices.Clone(notify.Events)
 	}
 	return meta, nil
 }
@@ -429,27 +472,95 @@ func canonicalList(values []string) []string {
 	return slices.Compact(out)
 }
 
-func protocolAtLeast(protocol string, minor int) bool {
+// protocolMinor returns the minor version of a protocol Kite supports up to 1.5.
+// It mirrors the core parser: one-digit major 1, an unsigned minor without leading zero.
+func protocolMinor(protocol string) (uint64, bool) {
 	match := protocolPattern.FindStringSubmatch(protocol)
 	if match == nil || match[1] != "1" {
-		return false
+		return 0, false
 	}
-	got, err := strconv.Atoi(match[2])
-	return err == nil && got >= minor
+	minor, err := strconv.ParseUint(match[2], 10, 64)
+	if err != nil || minor > 5 {
+		return 0, false
+	}
+	return minor, true
 }
 
-func manifestProtocolAtLeast(manifestJSON []byte, minor int) bool {
-	var plugin struct {
-		Extensions struct {
-			Kite struct {
-				Protocol string `json:"protocol"`
-			} `json:"com.lumenlan.kite"`
-		} `json:"extensions"`
+// legacyProtocol is true only for the explicitly supported protocols before 1.5.
+func legacyProtocol(protocol string) bool {
+	minor, ok := protocolMinor(protocol)
+	return ok && minor < 5
+}
+
+func checkUniqueJSONKeys(data []byte) error {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	if err := checkUniqueJSONValue(decoder); err != nil {
+		return err
 	}
-	if json.Unmarshal(manifestJSON, &plugin) != nil {
-		return false
+	if _, err := decoder.Token(); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("unexpected data after JSON value")
+		}
+		return err
 	}
-	return protocolAtLeast(plugin.Extensions.Kite.Protocol, minor)
+	return nil
+}
+
+func checkUniqueJSONValue(decoder *json.Decoder) error {
+	token, err := decoder.Token()
+	if err != nil {
+		return err
+	}
+	delim, ok := token.(json.Delim)
+	if !ok {
+		return nil
+	}
+	switch delim {
+	case '{':
+		var keys []string
+		for decoder.More() {
+			keyToken, err := decoder.Token()
+			if err != nil {
+				return err
+			}
+			key, ok := keyToken.(string)
+			if !ok {
+				return fmt.Errorf("expected JSON object key")
+			}
+			for _, seen := range keys {
+				if strings.EqualFold(seen, key) {
+					return fmt.Errorf("duplicate JSON key %q", key)
+				}
+			}
+			keys = append(keys, key)
+			if err := checkUniqueJSONValue(decoder); err != nil {
+				return err
+			}
+		}
+		end, err := decoder.Token()
+		if err != nil {
+			return err
+		}
+		if end != json.Delim('}') {
+			return fmt.Errorf("malformed JSON object")
+		}
+	case '[':
+		for decoder.More() {
+			if err := checkUniqueJSONValue(decoder); err != nil {
+				return err
+			}
+		}
+		end, err := decoder.Token()
+		if err != nil {
+			return err
+		}
+		if end != json.Delim(']') {
+			return fmt.Errorf("malformed JSON array")
+		}
+	default:
+		return fmt.Errorf("unexpected JSON delimiter %q", delim)
+	}
+	return nil
 }
 
 func validVersion(version string) bool {

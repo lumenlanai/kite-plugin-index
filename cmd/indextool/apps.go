@@ -83,14 +83,16 @@ func (f packageFetcher) checkPackages(releases []releaseSource, icons bool) erro
 				}
 			}
 			if !hasApp(release.Manifest) {
-				if protocolAtLeast(release.Protocol, 5) || manifestProtocolAtLeast(release.Manifest, 5) {
-					mcpJSON, err := index.read("mcp.json", maxPackageJSONBytes)
-					if err != nil {
-						return fail(err)
-					}
-					if _, err := manifest.Parse(release.Manifest, mcpJSON); err != nil {
-						return fail(fmt.Errorf("invalid plugin package: %w", err))
-					}
+				manifestProtocol, protocolErr := readManifestProtocol(release.Manifest)
+				if protocolErr == nil && legacyProtocol(release.Protocol) && legacyProtocol(manifestProtocol) {
+					continue
+				}
+				mcpJSON, err := index.read("mcp.json", maxPackageJSONBytes)
+				if err != nil {
+					return fail(err)
+				}
+				if _, err := manifest.Parse(release.Manifest, mcpJSON); err != nil {
+					return fail(fmt.Errorf("invalid plugin package: %w", err))
 				}
 				continue
 			}
@@ -171,7 +173,16 @@ func checkAppPackage(index zipIndex, release releaseSource) (map[string][]byte, 
 	if len(expanded) == 0 && !delegated && len(m.Dependencies) == 0 && len(m.App.Permissions) == 0 && len(m.App.FileHandlers) == 0 {
 		return nil, fmt.Errorf("app uses expands to no tools")
 	}
+	used := make(map[string]bool, len(expanded))
 	for name := range expanded {
+		used[name] = true
+	}
+	for _, handler := range m.App.FileHandlers {
+		if handler.ExtractTool != "" {
+			used[handler.ExtractTool] = true
+		}
+	}
+	for name := range used {
 		tool := m.Tools[name]
 		if tool.Risk == "" || tool.Risk == "unrated" || strings.TrimSpace(tool.Label.ZH) == "" || strings.TrimSpace(tool.Label.EN) == "" {
 			return nil, fmt.Errorf("app tool %s needs a risk and zh/en labels", name)
