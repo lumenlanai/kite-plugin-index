@@ -1,0 +1,15 @@
+{
+  "name": "robin",
+  "version": "1.1.0",
+  "protocol": "1.3",
+  "minCore": "v0.53.0",
+  "source": "official",
+  "manifestSha256": "c1816dfbf60fe51bd8a693c17987a1bed536d1848127ed26a5795fc01d2df23c",
+  "artifacts": [
+    {
+      "platform": "any",
+      "url": "https://plugins.lumenlan.com/v1/packages/robin/1.1.0/robin-1.1.0-any.zip",
+      "sha256": "8b059be2b5b4c03a0d33a588da4b6862f8276cc0de801f938f4fb0a8af3048ae"
+    }
+  ]
+}

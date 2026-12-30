@@ -1,0 +1,45 @@
+{
+  "name": "aliyun",
+  "version": "1.5.0",
+  "protocol": "1.3",
+  "minCore": "v0.53.0",
+  "source": "official",
+  "manifestSha256": "3086d23a3721b2c6bef7b538cc32d7b0902a87680970b68140da07a95c4f8bb7",
+  "artifacts": [
+    {
+      "platform": "any",
+      "url": "https://plugins.lumenlan.com/v1/packages/aliyun/1.5.0/aliyun-1.5.0-any.zip",
+      "sha256": "5eb066358eb777fbcc456d56f4c35e7d085bcef1727f7913df9373b5bf962da8"
+    },
+    {
+      "platform": "darwin-amd64",
+      "url": "https://plugins.lumenlan.com/v1/packages/aliyun/1.5.0/aliyun-1.5.0-darwin-amd64.zip",
+      "sha256": "02562da69fc4d859d4cb092a01f1852eed8a214163f6475ae7e18d743b17db62"
+    },
+    {
+      "platform": "darwin-arm64",
+      "url": "https://plugins.lumenlan.com/v1/packages/aliyun/1.5.0/aliyun-1.5.0-darwin-arm64.zip",
+      "sha256": "b9d8d4ef17de018f65f2f82ac3f222c4d10d62992823a1d298fdadf04d0635a6"
+    },
+    {
+      "platform": "linux-amd64",
+      "url": "https://plugins.lumenlan.com/v1/packages/aliyun/1.5.0/aliyun-1.5.0-linux-amd64.zip",
+      "sha256": "d0dad0652cdd0034e63c137cc5434917ad0ea9d9db20a516d9e0226f305af14a"
+    },
+    {
+      "platform": "linux-arm64",
+      "url": "https://plugins.lumenlan.com/v1/packages/aliyun/1.5.0/aliyun-1.5.0-linux-arm64.zip",
+      "sha256": "6a3e3b1e2a23fea8eb29d062bc4ee54c6d9e37aac05e926de470704c54aa8d64"
+    },
+    {
+      "platform": "windows-amd64",
+      "url": "https://plugins.lumenlan.com/v1/packages/aliyun/1.5.0/aliyun-1.5.0-windows-amd64.zip",
+      "sha256": "da8698921964fd2e659f3755b727c2c783768100a53af3256569697c2533a6cc"
+    },
+    {
+      "platform": "windows-arm64",
+      "url": "https://plugins.lumenlan.com/v1/packages/aliyun/1.5.0/aliyun-1.5.0-windows-arm64.zip",
+      "sha256": "c6f1de52ba59f779c38aa7aa3b5309001d444865960371cd61e292f6fea5eeac"
+    }
+  ]
+}

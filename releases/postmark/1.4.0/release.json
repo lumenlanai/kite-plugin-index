@@ -1,0 +1,45 @@
+{
+  "name": "postmark",
+  "version": "1.4.0",
+  "protocol": "1.3",
+  "minCore": "v0.53.0",
+  "source": "official",
+  "manifestSha256": "618142b561eaa3945505cd418df95cb97ef6302300cb97073bbe43d2e378d865",
+  "artifacts": [
+    {
+      "platform": "any",
+      "url": "https://plugins.lumenlan.com/v1/packages/postmark/1.4.0/postmark-1.4.0-any.zip",
+      "sha256": "804d40e3994277cb2673d47287df8577ae353556ee7ee51341a8913526e751ac"
+    },
+    {
+      "platform": "darwin-amd64",
+      "url": "https://plugins.lumenlan.com/v1/packages/postmark/1.4.0/postmark-1.4.0-darwin-amd64.zip",
+      "sha256": "319f132e88d4ac6d01733a7fc6db6aefc1b6f27466ea10aef25ff6206adcdcd1"
+    },
+    {
+      "platform": "darwin-arm64",
+      "url": "https://plugins.lumenlan.com/v1/packages/postmark/1.4.0/postmark-1.4.0-darwin-arm64.zip",
+      "sha256": "9cb56addff3df23d725b89c347e90a9d52021831a34e576578fe7b853a42300f"
+    },
+    {
+      "platform": "linux-amd64",
+      "url": "https://plugins.lumenlan.com/v1/packages/postmark/1.4.0/postmark-1.4.0-linux-amd64.zip",
+      "sha256": "a98647f4d930ed91b2cc9093ddc9b57755794432cd45eb385141c478185eef92"
+    },
+    {
+      "platform": "linux-arm64",
+      "url": "https://plugins.lumenlan.com/v1/packages/postmark/1.4.0/postmark-1.4.0-linux-arm64.zip",
+      "sha256": "0ad26aeea862941dc473e80ccdfeb617e5d3cb2d902a9fef477bae6b897e409f"
+    },
+    {
+      "platform": "windows-amd64",
+      "url": "https://plugins.lumenlan.com/v1/packages/postmark/1.4.0/postmark-1.4.0-windows-amd64.zip",
+      "sha256": "9f9ea35f05f2369787dff40259781a8bd7feb7d7225e40007ffd26d5fc9e2558"
+    },
+    {
+      "platform": "windows-arm64",
+      "url": "https://plugins.lumenlan.com/v1/packages/postmark/1.4.0/postmark-1.4.0-windows-arm64.zip",
+      "sha256": "a7087f247842eb5e9bc3d1f130bc9d014a59baa392895b23c33a3d24c7e87eb1"
+    }
+  ]
+}
