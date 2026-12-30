@@ -10,7 +10,7 @@
 | --- | --- |
 | `releases/<name>/<version>/` | 插件 GitHub Release 中的 `release.json` 和 `plugin.json` 原文。发布文件记录清单的 SHA-256。 |
 | `builtin/<name>/` | `plugin.json`、`skills/`、只包含产品公开 MCP 地址的 `mcp.json`，以及 `editions.json`，其内容为 `personal`、`cloud`、`team` 的子集。 |
-| `core-apps.json` | 核心发布里携带的自带应用名单，每个应用写明安装包取自哪个 `coreTag`。 |
+| `core-apps.json` | 核心发布里携带的自带应用名单，每个条目写明应用与安装包取自哪个 `coreTag`。同一应用可以为多个核心发布各列一条，让新旧版本同时保留。 |
 | `revoked.json` | 由包含 `name`、`versions` 和 `reason` 的对象组成的数组。 |
 | `keys/<keyId>.json` | 按签名中的 `keyId` 选择的 Ed25519 公钥。见[公钥格式](keys/README.md)。 |
 
@@ -19,12 +19,13 @@
 所以按发布版本的方式登记：`releases/<name>/<version>/` 里放它的 `release.json`
 （`"source": "builtin"`、`"origin": "core-release"` 和核心的 `coreTag`）与 `plugin.json`。
 只有 `core-apps.json` 列出的名称可以取自核心的发布。发版工作流用 `indextool fetch-core`
-生成这些条目，每个应用从它的 `coreTag`（只认 `vX.Y.Z`）指向的核心发布里取。仓库固定为 `lumenlanai/kite`；
+生成这些条目，每个应用从它的 `coreTag`（只认正式标签 `vX.Y.Z` 或候选版标签 `vX.Y.Z-rcN`，N 从 1 起）指向的核心发布里取。仓库固定为 `lumenlanai/kite`；
 工具经 GitHub API 按标签读发布，草稿一律拒，每个应用只取那次发布列出的 `<name>-release.json` 与安装包，
-发布里缺了指向它的应用就整体拒绝。预发布不拒，因为应用包要在核心正式发布之前签进目录。
+发布里缺了指向它的应用就整体拒绝。候选版标签不拒，因为应用包要在核心正式发布之前签进目录。
 核对安装包摘要与清单摘要后，条目与目录一起签名。
 
-要发某个应用的新版本，就在拉取请求里改它的 `coreTag`。核心发版可能在版本号不变的情况下重新打包某个应用；
+要上架某个应用的新版本，就在拉取请求里为它新增一条带新 `coreTag` 的条目，旧条目在旧核心还需要该版本时保留。
+名称与 `coreTag` 都相同的重复条目会被拒绝。核心发版可能在版本号不变的情况下重新打包某个应用；
 把已发布的版本指向这样的包会被 `check-immutable` 拒绝，所以它的 `coreTag` 保持不动。
 
 ### 较新插件协议的版本
@@ -35,9 +36,10 @@
 同一名称与版本在两处合起来只能出现一次，已发布版本在哪一处都保持原样。
 
 1.2 的版本要等云鸢核心 0.52 发布之后再上架。协议 1.3 需要云鸢核心 0.53；1.3 的版本可以在该核心正式发布前上架：
-0.52 及更早的核心不会提供它，0.53 候选版会提供。协议 1.4 需要云鸢核心 0.54，协议 1.5 需要云鸢核心 0.55。
-1.5 的 `release.json` 还可以带可选的索引字段 `app`、`fileExtensions` 与 `notifyEvents`；带了但与
-`plugin.json` 不一致时 `verify` 会拒绝。名称一经上架就在之后每一版目录里保留，即使它的版本已下架。
+0.52 及更早的核心不会提供它，0.53 候选版会提供。协议 1.4 需要云鸢核心 0.54，协议 1.5 需要云鸢核心 0.55，
+协议 1.6 需要云鸢核心 0.56；1.6 新增 6 项管理权限（最多 12 项）、`app.layout`（`standard` 或 `workspace`）与
+`app.placement`（`actions`）。1.5 及以后版本的 `release.json` 还可以带可选的索引字段 `app`、`fileExtensions` 与
+`notifyEvents`；带了但与 `plugin.json` 不一致时 `verify` 会拒绝。名称一经上架就在之后每一版目录里保留，即使它的版本已下架。
 
 通过拉取请求提交可公开的插件资料。内部地址、凭据及私有 Skill 应存放在各自的私有系统中。
 

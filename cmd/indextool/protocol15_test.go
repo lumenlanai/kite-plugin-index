@@ -518,7 +518,7 @@ func TestVerifyRejectsInvalidProtocolPair(t *testing.T) {
 		{name: "both protocols leading zero", manifest: withProtocol("1.05"), releaseProtocol: `"1.05"`, wantError: "protocol"},
 		{name: "both protocols malformed", manifest: withProtocol("1.5.0"), releaseProtocol: `"1.5.0"`, wantError: "protocol"},
 		{name: "release 1.4 manifest 1.05", manifest: withProtocol("1.05"), releaseProtocol: `"1.4"`, wantError: "protocol"},
-		{name: "both protocols future 1.6", manifest: withProtocol("1.6"), releaseProtocol: `"1.6"`, wantError: "protocol"},
+		{name: "both protocols future 1.7", manifest: withProtocol("1.7"), releaseProtocol: `"1.7"`, wantError: "protocol"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

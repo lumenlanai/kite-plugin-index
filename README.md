@@ -11,7 +11,7 @@ third-party plugin, use its package address in Kite on your computer.
 | --- | --- |
 | `releases/<name>/<version>/` | The original `release.json` and `plugin.json` from the plugin's GitHub Release. The release file pins the manifest's SHA-256. |
 | `builtin/<name>/` | `plugin.json`, `skills/`, `mcp.json` with public product MCP endpoints, and `editions.json` containing a subset of `personal`, `cloud`, and `team`. |
-| `core-apps.json` | The bundled apps that core releases carry, each with the `coreTag` its package is taken from. |
+| `core-apps.json` | The bundled apps that core releases carry, each entry naming an app and the `coreTag` its package is taken from. An app may be listed for several core releases so that each version stays listed. |
 | `revoked.json` | An array of entries with `name`, `versions`, and `reason`. |
 | `keys/<keyId>.json` | The Ed25519 public key selected by the signature's `keyId`. See [the key format](keys/README.md). |
 
@@ -23,7 +23,7 @@ they are registered like releases instead: `releases/<name>/<version>/` holds
 `coreTag`) and `plugin.json`. Only the names in `core-apps.json` may come from a
 core release. The publication workflow creates these entries with
 `indextool fetch-core`, which takes each app from the core release named by its
-`coreTag` (strictly `vX.Y.Z`). The repository is fixed to `lumenlanai/kite`. The
+`coreTag` (an official `vX.Y.Z` tag or a release candidate `vX.Y.Z-rcN`, N at least 1). The repository is fixed to `lumenlanai/kite`. The
 tool reads a release by tag through the GitHub API, refuses a draft, and for each
 listed app fetches only `<name>-release.json` and the packages that release lists;
 a release that lacks an app listed for it is refused. A pre-release is accepted,
@@ -31,9 +31,11 @@ because the apps are signed into the directory before the core release becomes
 official. It checks the package digest and the manifest digest, and the entries are
 signed with the rest of the directory.
 
-To publish a new version of one app, change that app's `coreTag` in a pull request.
-A core release may rebuild an app without changing its version; pointing a published
-version at such a build fails `check-immutable`, so leave its `coreTag` as it is.
+To publish a new version of an app, add an entry for it with the new `coreTag` in a
+pull request and keep the older entry while older cores still need that version.
+Two entries with the same name and `coreTag` are refused. A core release may rebuild
+an app without changing its version; pointing a published version at such a build
+fails `check-immutable`, so leave its `coreTag` as it is.
 
 ### Releases on newer plugin protocols
 
@@ -49,9 +51,11 @@ either of them.
 Publish 1.2 releases only after the Kite core 0.52 release is available. Protocol 1.3
 needs Kite core 0.53. A 1.3 release may be listed before that core release is final:
 cores up to 0.52 do not offer it, and a 0.53 release candidate does. Protocol 1.4
-needs Kite core 0.54. Protocol 1.5 needs Kite core 0.55. A 1.5 `release.json` may also
-carry the optional index fields `app`, `fileExtensions` and `notifyEvents`; `verify`
-rejects a present field that disagrees with `plugin.json`. Listing a name reserves it
+needs Kite core 0.54. Protocol 1.5 needs Kite core 0.55. Protocol 1.6 needs Kite core
+0.56; it adds six management permissions (up to twelve in total), `app.layout`
+(`standard` or `workspace`) and `app.placement` (`actions`). A 1.5 or later
+`release.json` may also carry the optional index fields `app`, `fileExtensions` and
+`notifyEvents`; `verify` rejects a present field that disagrees with `plugin.json`. Listing a name reserves it
 in every later directory, even after its versions are removed.
 
 Submit public plugin material through a pull request. Keep internal addresses,

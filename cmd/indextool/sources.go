@@ -53,7 +53,7 @@ const (
 	coreRepository    = "lumenlanai/kite"
 )
 
-var coreTagPattern = regexp.MustCompile(`^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
+var coreTagPattern = regexp.MustCompile(`^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-rc[1-9][0-9]*)?$`)
 
 type releaseID struct {
 	Name    string `json:"name"`
@@ -86,23 +86,28 @@ type coreApp struct {
 	CoreTag string `json:"coreTag"`
 }
 
-// coreApps reads core-apps.json, the bundled apps that core releases carry. Each app names its own
-// core release, so that a new release of one leaves the published packages of the others alone.
-// Only a name listed there may come from a core release.
+// coreApps reads core-apps.json, the bundled apps that core releases carry. Each entry names an
+// app and the core release its package is taken from, so that a new release of one leaves the
+// published packages of the others alone. The same app may be listed for several core releases so
+// that old versions stay alongside newer ones. Only a name listed there may come from a core
+// release.
 func coreApps(root string) ([]coreApp, error) {
 	apps, err := readJSON[[]coreApp](filepath.Join(root, "core-apps.json"))
 	if err != nil {
 		return nil, err
 	}
-	seen := make(map[string]bool)
+	seen := make(map[coreApp]bool)
 	for _, app := range apps {
-		if !namePattern.MatchString(app.Name) || seen[app.Name] {
-			return nil, fmt.Errorf("core-apps.json: invalid or duplicate name %q", app.Name)
+		if !namePattern.MatchString(app.Name) {
+			return nil, fmt.Errorf("core-apps.json: invalid name %q", app.Name)
 		}
 		if !coreTagPattern.MatchString(app.CoreTag) {
 			return nil, fmt.Errorf("core-apps.json: %s: invalid core release tag %q", app.Name, app.CoreTag)
 		}
-		seen[app.Name] = true
+		if seen[app] {
+			return nil, fmt.Errorf("core-apps.json: duplicate entry %s for core release %s", app.Name, app.CoreTag)
+		}
+		seen[app] = true
 	}
 	if len(apps) == 0 {
 		return nil, fmt.Errorf("core-apps.json must list at least one app")
@@ -111,9 +116,13 @@ func coreApps(root string) ([]coreApp, error) {
 }
 
 func coreAppNames(apps []coreApp) []string {
-	names := make([]string, len(apps))
-	for i, app := range apps {
-		names[i] = app.Name
+	names := make([]string, 0, len(apps))
+	seen := make(map[string]bool)
+	for _, app := range apps {
+		if !seen[app.Name] {
+			seen[app.Name] = true
+			names = append(names, app.Name)
+		}
 	}
 	return names
 }
@@ -370,7 +379,7 @@ type manifestIndexMetadata struct {
 	notifyEvents   []string
 }
 
-// checkReleaseMetadata checks the optional index metadata fields a 1.5 release.json may carry.
+// checkReleaseMetadata checks the optional index metadata fields a 1.5 or later release.json may carry.
 // An omitted field stays omitted; a present field must agree with the registered manifest.
 func checkReleaseMetadata(appRaw, extensionsRaw, eventsRaw, manifestJSON []byte) error {
 	if appRaw == nil && extensionsRaw == nil && eventsRaw == nil {
@@ -417,7 +426,7 @@ func decodeMetadataValue(raw json.RawMessage, value any) error {
 	return json.Unmarshal(raw, value)
 }
 
-// readIndexMetadata reads the protocol 1.5 fields the directory caches about a manifest.
+// readIndexMetadata reads the protocol 1.5 and later fields the directory caches about a manifest.
 // Before 1.5 the manifest parser drops notify and app.fileHandlers, so they read as empty and
 // are not decoded with their 1.5 shapes.
 func readIndexMetadata(manifestJSON []byte) (manifestIndexMetadata, error) {
@@ -472,7 +481,7 @@ func canonicalList(values []string) []string {
 	return slices.Compact(out)
 }
 
-// protocolMinor returns the minor version of a protocol Kite supports up to 1.5.
+// protocolMinor returns the minor version of a protocol Kite supports up to 1.6.
 // It mirrors the core parser: one-digit major 1, an unsigned minor without leading zero.
 func protocolMinor(protocol string) (uint64, bool) {
 	match := protocolPattern.FindStringSubmatch(protocol)
@@ -480,7 +489,7 @@ func protocolMinor(protocol string) (uint64, bool) {
 		return 0, false
 	}
 	minor, err := strconv.ParseUint(match[2], 10, 64)
-	if err != nil || minor > 5 {
+	if err != nil || minor > 6 {
 		return 0, false
 	}
 	return minor, true
