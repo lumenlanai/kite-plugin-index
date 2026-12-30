@@ -90,6 +90,9 @@ func (f packageFetcher) fetchCoreApp(root string, info coreReleaseInfo, name str
 	if err != nil {
 		return coreEntry{}, fmt.Errorf("%s: %w", releaseFile, err)
 	}
+	if err := checkUniqueJSONKeys(raw); err != nil {
+		return coreEntry{}, fmt.Errorf("%s: %w", releaseFile, err)
+	}
 	var fields map[string]json.RawMessage
 	var release struct {
 		releaseID

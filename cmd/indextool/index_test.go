@@ -42,7 +42,7 @@ func TestBuildKeepsPreviousReserved(t *testing.T) {
 	}
 
 	// Without a 1.2 release the directory is byte for byte what it was before protocolReleases.
-	manifest := sha256.Sum256([]byte(`{"name":"quill","version":"1.0.0","extensions":{"com.lumenlan.kite":{"toolPrefix":"quill"}}}`))
+	manifest := sha256.Sum256([]byte(`{"name":"quill","version":"1.0.0","extensions":{"com.lumenlan.kite":{"protocol":"1.0","toolPrefix":"quill"}}}`))
 	release := func(version, protocol string) string {
 		return `{"name":"quill","version":"` + version + `","protocol":"` + protocol + `","source":"official","manifestSha256":"%x",` +
 			`"artifacts":[{"platform":"linux-amd64","url":"https://plugins.lumenlan.com/v1/packages/quill/` + version + `/quill.zip",` +
@@ -56,17 +56,12 @@ func TestBuildKeepsPreviousReserved(t *testing.T) {
 
 	// A 1.2 release is listed only under protocolReleases, where cores up to 0.51 do not look.
 	newer := addRelease(t, root, "1.2.0")
-	path := filepath.Join(newer, "release.json")
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	writeFixture(t, path, bytes.Replace(data, []byte(`"protocol":"1.0"`), []byte(`"protocol":"1.2"`), 1))
+	changeReleaseProtocol(t, newer, "1.2")
 	index, err = buildIndex(root, previous, previous+".sig", publishedAt.Add(time.Second))
 	if err != nil {
 		t.Fatal(err)
 	}
-	newerManifest := sha256.Sum256([]byte(`{"name":"quill","version":"1.2.0","extensions":{"com.lumenlan.kite":{"toolPrefix":"quill"}}}`))
+	newerManifest := sha256.Sum256([]byte(`{"name":"quill","version":"1.2.0","extensions":{"com.lumenlan.kite":{"protocol":"1.2","toolPrefix":"quill"}}}`))
 	both := strings.Replace(old, `"builtin"`, `"protocolReleases":{"1.2":[`+fmt.Sprintf(release("1.2.0", "1.2"), newerManifest)+`]},"builtin"`, 1)
 	if got, want := directoryBytes(t, index), indented(t, both); !bytes.Equal(got, want) {
 		t.Fatalf("directory = %s, want %s", got, want)
@@ -80,9 +75,9 @@ func TestBuildKeepsPreviousReserved(t *testing.T) {
 	if err := checkImmutable(root, published); err != nil {
 		t.Fatal(err)
 	}
-	writeFixture(t, path, bytes.Replace(data, []byte(`"protocol":"1.0"`), []byte(`"protocol":"1.1"`), 1))
-	if err := checkImmutable(root, published); err == nil || !strings.Contains(err.Error(), "quill/1.2.0: protocol") {
-		t.Fatalf("check-immutable = %v, want the changed protocol of quill/1.2.0", err)
+	changeReleaseProtocol(t, newer, "1.1")
+	if err := checkImmutable(root, published); err == nil || !strings.Contains(err.Error(), "quill/1.2.0: manifestSha256, protocol") {
+		t.Fatalf("check-immutable = %v, want the changed manifestSha256 and protocol of quill/1.2.0", err)
 	}
 	index.Plugins = append(index.Plugins, index.ProtocolReleases["1.2"][0])
 	if err := writeJSON(published, index); err != nil {
@@ -189,7 +184,7 @@ func addRelease(t *testing.T, root, version string, artifacts ...artifact) strin
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		t.Fatal(err)
 	}
-	manifest := fmt.Appendf(nil, `{"name":"quill","version":%q,"extensions":{"com.lumenlan.kite":{"toolPrefix":"quill"}}}`, version)
+	manifest := fmt.Appendf(nil, `{"name":"quill","version":%q,"extensions":{"com.lumenlan.kite":{"protocol":"1.0","toolPrefix":"quill"}}}`, version)
 	writeFixture(t, filepath.Join(dir, "plugin.json"), manifest)
 	if len(artifacts) == 0 {
 		artifacts = []artifact{{
@@ -217,6 +212,40 @@ func signFixture(t *testing.T, path string, key ed25519.PrivateKey, keyID string
 	if err := writeJSON(path+".sig", signature{KeyID: keyID, Sig: base64.StdEncoding.EncodeToString(ed25519.Sign(key, data))}); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func changeReleaseProtocol(t *testing.T, dir, protocol string) {
+	t.Helper()
+	manifestPath := filepath.Join(dir, "plugin.json")
+	manifest, err := os.ReadFile(manifestPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	current, err := readManifestProtocol(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if current == protocol {
+		return
+	}
+	changedManifest := bytes.Replace(manifest, []byte(`"protocol":"`+current+`"`), []byte(`"protocol":"`+protocol+`"`), 1)
+	if bytes.Equal(changedManifest, manifest) {
+		t.Fatal("protocol change did not apply to plugin.json")
+	}
+	writeFixture(t, manifestPath, changedManifest)
+	releasePath := filepath.Join(dir, "release.json")
+	release, err := os.ReadFile(releasePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldDigest := fmt.Sprintf("%x", sha256.Sum256(manifest))
+	newDigest := fmt.Sprintf("%x", sha256.Sum256(changedManifest))
+	changedRelease := bytes.Replace(release, []byte(`"protocol":"`+current+`"`), []byte(`"protocol":"`+protocol+`"`), 1)
+	changedRelease = bytes.Replace(changedRelease, []byte(oldDigest), []byte(newDigest), 1)
+	if bytes.Equal(changedRelease, release) {
+		t.Fatal("protocol change did not apply to release.json")
+	}
+	writeFixture(t, releasePath, changedRelease)
 }
 
 func writeFixture(t *testing.T, path string, data []byte) {

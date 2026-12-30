@@ -36,7 +36,7 @@ func TestCheckAppsGuardsViews(t *testing.T) {
 		t.Fatal(err)
 	}
 	opsMCP := []byte(`{"$schema":"https://agent-plugins.org/schemas/1.0.0/mcp.schema.json","mcpServers":{}}`)
-	noApp := []byte(`{"name":"peeknote","version":"1.0.0","extensions":{"com.lumenlan.kite":{"toolPrefix":"peeknote"}}}`)
+	noApp := []byte(`{"name":"peeknote","version":"1.0.0","extensions":{"com.lumenlan.kite":{"protocol":"1.1","toolPrefix":"peeknote"}}}`)
 	withoutMarker := bytes.Replace(view, []byte(` data-kite-ui="0.51.0"`), nil, 1)
 	external := bytes.Replace(view, []byte("</body>"), []byte(`<script src="https://evil.example/x.js"></script></body>`), 1)
 	changed := append(bytes.Clone(view), '\n')
@@ -284,7 +284,7 @@ func TestFetchCoreTakesEachAppFromItsOwnRelease(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deliveryManifest := []byte(`{"name":"delivery","version":"1.0.0","extensions":{"com.lumenlan.kite":{"toolPrefix":"delivery"}}}`)
+	deliveryManifest := []byte(`{"name":"delivery","version":"1.0.0","extensions":{"com.lumenlan.kite":{"protocol":"1.1","toolPrefix":"delivery"}}}`)
 	assets := make(map[string][]byte) // path on the server to body
 	release := func(tag, name string, manifest []byte, build string) {
 		pkg := fixtureZIP(t, map[string][]byte{"plugin.json": manifest, "build": []byte(build)})
@@ -385,6 +385,10 @@ func duplicateZIP(t *testing.T, entries map[string][]byte, name string, other []
 
 func writeRelease(t *testing.T, root, name, version, source, extra string, manifest []byte, artifacts []artifact) {
 	t.Helper()
+	protocol, err := readManifestProtocol(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
 	dir := filepath.Join(root, "releases", name, version)
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		t.Fatal(err)
@@ -395,6 +399,6 @@ func writeRelease(t *testing.T, root, name, version, source, extra string, manif
 		t.Fatal(err)
 	}
 	writeFixture(t, filepath.Join(dir, "release.json"), fmt.Appendf(nil,
-		`{"name":%q,"version":%q,"protocol":"1.1","source":%q%s,"manifestSha256":"%x","artifacts":%s}`,
-		name, version, source, extra, sha256.Sum256(manifest), data))
+		`{"name":%q,"version":%q,"protocol":%q,"source":%q%s,"manifestSha256":"%x","artifacts":%s}`,
+		name, version, protocol, source, extra, sha256.Sum256(manifest), data))
 }
