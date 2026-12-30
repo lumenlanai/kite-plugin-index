@@ -1,0 +1,52 @@
+{
+  "name": "wecom",
+  "version": "1.0.0",
+  "protocol": "1.5",
+  "minCore": "v0.55.0",
+  "source": "official",
+  "app": false,
+  "notifyEvents": [
+    "authz_pending",
+    "delegation_done",
+    "delegation_failed",
+    "machine_offline"
+  ],
+  "manifestSha256": "1985ba8833ba7c414ca0d4bcf8bf410b14ed58975f06007ad49ee2da58a8c165",
+  "artifacts": [
+    {
+      "platform": "any",
+      "url": "https://plugins.lumenlan.com/v1/packages/wecom/1.0.0/wecom-1.0.0-any.zip",
+      "sha256": "0f27e041e832abaafd54f8bb68c4efaab3edbd4571c98d79eed96d89680b1a71"
+    },
+    {
+      "platform": "darwin-amd64",
+      "url": "https://plugins.lumenlan.com/v1/packages/wecom/1.0.0/wecom-1.0.0-darwin-amd64.zip",
+      "sha256": "bd450549246d7871a4a5d0cd8beb29fcad353d92a46fe84ba49db6ebeede4678"
+    },
+    {
+      "platform": "darwin-arm64",
+      "url": "https://plugins.lumenlan.com/v1/packages/wecom/1.0.0/wecom-1.0.0-darwin-arm64.zip",
+      "sha256": "b2a58943df66dda5b3de29493085f6e0ae4b67ef3998c148131b478c83b0bf48"
+    },
+    {
+      "platform": "linux-amd64",
+      "url": "https://plugins.lumenlan.com/v1/packages/wecom/1.0.0/wecom-1.0.0-linux-amd64.zip",
+      "sha256": "19734bce0ae4e3041846603c2ff33cd0a83f275b4c469c550ce64e6d7209e6f1"
+    },
+    {
+      "platform": "linux-arm64",
+      "url": "https://plugins.lumenlan.com/v1/packages/wecom/1.0.0/wecom-1.0.0-linux-arm64.zip",
+      "sha256": "7af36533421f9991c8430c3de5bb639a9ebe0422c9272c8fb9d12d16ad84baed"
+    },
+    {
+      "platform": "windows-amd64",
+      "url": "https://plugins.lumenlan.com/v1/packages/wecom/1.0.0/wecom-1.0.0-windows-amd64.zip",
+      "sha256": "ebd9600188cdc2620bb6188db896ac55253aff8a412ba24562512bf72154c65e"
+    },
+    {
+      "platform": "windows-arm64",
+      "url": "https://plugins.lumenlan.com/v1/packages/wecom/1.0.0/wecom-1.0.0-windows-arm64.zip",
+      "sha256": "704e2212baaf13a6da194c1e9608e25d114f53bfbfc0c5dad0ec6a21468c14b5"
+    }
+  ]
+}

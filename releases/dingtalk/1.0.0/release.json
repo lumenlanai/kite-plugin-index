@@ -1,0 +1,52 @@
+{
+  "name": "dingtalk",
+  "version": "1.0.0",
+  "protocol": "1.5",
+  "minCore": "v0.55.0",
+  "source": "official",
+  "app": false,
+  "notifyEvents": [
+    "authz_pending",
+    "delegation_done",
+    "delegation_failed",
+    "machine_offline"
+  ],
+  "manifestSha256": "f94817704d36ce1248a830309f53d91fa4e6b3f75ed7c8225aba24f6e5a2f584",
+  "artifacts": [
+    {
+      "platform": "any",
+      "url": "https://plugins.lumenlan.com/v1/packages/dingtalk/1.0.0/dingtalk-1.0.0-any.zip",
+      "sha256": "b5b5864f910e2871e6d00c9ebbf4a4707cb1b5e0d5a51f79c576b7f10333bb0a"
+    },
+    {
+      "platform": "darwin-amd64",
+      "url": "https://plugins.lumenlan.com/v1/packages/dingtalk/1.0.0/dingtalk-1.0.0-darwin-amd64.zip",
+      "sha256": "3fda5f56682a9e81897496f49037b6010663afb33695ccc8c7ac35f7f49d3495"
+    },
+    {
+      "platform": "darwin-arm64",
+      "url": "https://plugins.lumenlan.com/v1/packages/dingtalk/1.0.0/dingtalk-1.0.0-darwin-arm64.zip",
+      "sha256": "2dec325e9fac3da4b58059e8f0a26e205919457c7b80e305d832fe7697c90da4"
+    },
+    {
+      "platform": "linux-amd64",
+      "url": "https://plugins.lumenlan.com/v1/packages/dingtalk/1.0.0/dingtalk-1.0.0-linux-amd64.zip",
+      "sha256": "8954c8437725a14baff1b4ec5b0f7b6b2a427b994cc76532b0b32f91f2ab1316"
+    },
+    {
+      "platform": "linux-arm64",
+      "url": "https://plugins.lumenlan.com/v1/packages/dingtalk/1.0.0/dingtalk-1.0.0-linux-arm64.zip",
+      "sha256": "c67e7e9b525c0e92a5bbbafb8a03457118dd63991653515c78893bcb69f4fbfa"
+    },
+    {
+      "platform": "windows-amd64",
+      "url": "https://plugins.lumenlan.com/v1/packages/dingtalk/1.0.0/dingtalk-1.0.0-windows-amd64.zip",
+      "sha256": "20b2aef71b0b544bcc4a2556796c223e530393eb7a8f966959bbeb1a301e604f"
+    },
+    {
+      "platform": "windows-arm64",
+      "url": "https://plugins.lumenlan.com/v1/packages/dingtalk/1.0.0/dingtalk-1.0.0-windows-arm64.zip",
+      "sha256": "cda11bccf4aa19fe4970956aa75bcb18967be413a58869416b53ab5ba0d8b0eb"
+    }
+  ]
+}

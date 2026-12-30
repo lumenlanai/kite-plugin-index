@@ -1,0 +1,51 @@
+{
+  "name": "office-preview",
+  "version": "1.0.0",
+  "protocol": "1.5",
+  "minCore": "v0.55.0",
+  "source": "official",
+  "app": true,
+  "fileExtensions": [
+    ".docx",
+    ".pptx",
+    ".xlsx"
+  ],
+  "manifestSha256": "65ba43c3739d6778172fed3c4221d1c32bebd53d0ec50faf9dcb84cb9cb746b1",
+  "artifacts": [
+    {
+      "platform": "any",
+      "url": "https://plugins.lumenlan.com/v1/packages/office-preview/1.0.0/office-preview-1.0.0-any.zip",
+      "sha256": "b922ad2dccf35db70920e27bd7dfbc049b91d0e32f80e6f863ed476f121dfa24"
+    },
+    {
+      "platform": "darwin-amd64",
+      "url": "https://plugins.lumenlan.com/v1/packages/office-preview/1.0.0/office-preview-1.0.0-darwin-amd64.zip",
+      "sha256": "f31fff59b4d23a44e51c27b13eb5b64cc54c7dccac941e059153a46452e5e694"
+    },
+    {
+      "platform": "darwin-arm64",
+      "url": "https://plugins.lumenlan.com/v1/packages/office-preview/1.0.0/office-preview-1.0.0-darwin-arm64.zip",
+      "sha256": "e84527478b555bc8d80280916e4e3ad0b7452e632d71d795596d41ea5de6ff2d"
+    },
+    {
+      "platform": "linux-amd64",
+      "url": "https://plugins.lumenlan.com/v1/packages/office-preview/1.0.0/office-preview-1.0.0-linux-amd64.zip",
+      "sha256": "87ea90264d5c5e2122c05174f2d596f82fbbd9d7f83c3aa915e25d7a09c332d6"
+    },
+    {
+      "platform": "linux-arm64",
+      "url": "https://plugins.lumenlan.com/v1/packages/office-preview/1.0.0/office-preview-1.0.0-linux-arm64.zip",
+      "sha256": "397128dc3d64c261432d8b4e2600f9101c2f97d983a52f469aa9e544b6e58acd"
+    },
+    {
+      "platform": "windows-amd64",
+      "url": "https://plugins.lumenlan.com/v1/packages/office-preview/1.0.0/office-preview-1.0.0-windows-amd64.zip",
+      "sha256": "6da361924d0d9caa500a9e666c022386a737a3ba3f9c6c72b0492356cad4c23f"
+    },
+    {
+      "platform": "windows-arm64",
+      "url": "https://plugins.lumenlan.com/v1/packages/office-preview/1.0.0/office-preview-1.0.0-windows-arm64.zip",
+      "sha256": "4d0662909ab0f39d4747834d00e673075c571ec7f1f21f2314ab6db2578637ec"
+    }
+  ]
+}

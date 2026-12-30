@@ -1,0 +1,52 @@
+{
+  "name": "feishu",
+  "version": "1.0.0",
+  "protocol": "1.5",
+  "minCore": "v0.55.0",
+  "source": "official",
+  "app": false,
+  "notifyEvents": [
+    "authz_pending",
+    "delegation_done",
+    "delegation_failed",
+    "machine_offline"
+  ],
+  "manifestSha256": "b99fea3d7012c4c70dce0dda322ddb731dda67947ad5e21de0e58adaccaffc82",
+  "artifacts": [
+    {
+      "platform": "any",
+      "url": "https://plugins.lumenlan.com/v1/packages/feishu/1.0.0/feishu-1.0.0-any.zip",
+      "sha256": "3fcb683a81e5c1965f18943c994a94f68fbf9118e252e2a305319dd70abdfe6b"
+    },
+    {
+      "platform": "darwin-amd64",
+      "url": "https://plugins.lumenlan.com/v1/packages/feishu/1.0.0/feishu-1.0.0-darwin-amd64.zip",
+      "sha256": "51a75ac7d135f4c8e2b66ded8638f6e718309fdf138bfedbee1a0fc13a19f580"
+    },
+    {
+      "platform": "darwin-arm64",
+      "url": "https://plugins.lumenlan.com/v1/packages/feishu/1.0.0/feishu-1.0.0-darwin-arm64.zip",
+      "sha256": "0ebac486fded3b346544ebca4abbf9f9284042c342be44656ffa20bf4373aa59"
+    },
+    {
+      "platform": "linux-amd64",
+      "url": "https://plugins.lumenlan.com/v1/packages/feishu/1.0.0/feishu-1.0.0-linux-amd64.zip",
+      "sha256": "f32b054a001fd275ee60f46c9c84f57d25ee5d80e26506df0ea73a67859e9756"
+    },
+    {
+      "platform": "linux-arm64",
+      "url": "https://plugins.lumenlan.com/v1/packages/feishu/1.0.0/feishu-1.0.0-linux-arm64.zip",
+      "sha256": "4093d7fc267a50a0543175a1f769fa5072c69f9476d9122d8f4511d8779d9005"
+    },
+    {
+      "platform": "windows-amd64",
+      "url": "https://plugins.lumenlan.com/v1/packages/feishu/1.0.0/feishu-1.0.0-windows-amd64.zip",
+      "sha256": "25a295203dad7c649e9b79fe373c94d3f964be0d35b694ab6905f6db3e123c84"
+    },
+    {
+      "platform": "windows-arm64",
+      "url": "https://plugins.lumenlan.com/v1/packages/feishu/1.0.0/feishu-1.0.0-windows-arm64.zip",
+      "sha256": "b9d9b4986acb07d6daa623ced1c341b0b02966e6cb20044bef30a96390386b58"
+    }
+  ]
+}
