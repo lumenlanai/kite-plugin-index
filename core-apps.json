@@ -1,6 +1,12 @@
 [
   {"name": "delivery", "coreTag": "v0.54.1"},
+  {"name": "delivery", "coreTag": "v0.56.0-rc1"},
   {"name": "ops", "coreTag": "v0.54.1"},
+  {"name": "ops", "coreTag": "v0.56.0-rc1"},
   {"name": "release", "coreTag": "v0.54.1"},
-  {"name": "action-insights", "coreTag": "v0.55.0"}
+  {"name": "release", "coreTag": "v0.56.0-rc1"},
+  {"name": "action-insights", "coreTag": "v0.55.0"},
+  {"name": "action-insights", "coreTag": "v0.56.0-rc1"},
+  {"name": "debug-pages", "coreTag": "v0.56.0-rc1"},
+  {"name": "cloud-computers", "coreTag": "v0.56.0-rc1"}
 ]
