@@ -61,6 +61,18 @@ func (f packageFetcher) fetchCore(root string) error {
 		}
 		entries = append(entries, entry)
 	}
+	// Two apps may resolve to the same name and version under different core tags. Refuse
+	// before writing anything if those entries would disagree, just like an existing entry.
+	planned := make(map[string][]byte)
+	for _, entry := range entries {
+		for name, content := range entry.files {
+			path := filepath.Join(entry.dir, name)
+			if previous, ok := planned[path]; ok && !bytes.Equal(previous, content) {
+				return fmt.Errorf("%s already exists with different content: published releases are immutable", path)
+			}
+			planned[path] = content
+		}
+	}
 	for _, entry := range entries {
 		if err := os.MkdirAll(entry.dir, 0755); err != nil {
 			return err
