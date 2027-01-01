@@ -1,6 +1,7 @@
 """Publish details, icons, packages, release signatures, and the directory to OSS in order."""
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -27,9 +28,9 @@ if (
     or index_url.username is not None
     or index_url.query
     or index_url.fragment
-    or index_url.path.rsplit("/", 1)[-1] != "index.json"
+    or unquote(index_url.path) != "/v1/index.json"
 ):
-    raise SystemExit("PLUGIN_INDEX_URL must be an HTTPS URL ending in /index.json.")
+    raise SystemExit("PLUGIN_INDEX_URL must be an HTTPS URL whose path is /v1/index.json.")
 
 index_key = unquote(index_url.path.removeprefix("/"))
 signature_key = index_key + ".sig"
@@ -40,9 +41,9 @@ index = Path("index.json").read_bytes()
 signature = Path("index.json.sig").read_bytes()
 
 
-def upload_staged(path, immutable, extra_headers=None):
+def upload_staged(path, immutable, extra_headers=None, data=None):
     key = path.relative_to(stage).as_posix()
-    data = path.read_bytes()
+    data = path.read_bytes() if data is None else data
     try:
         existing = bucket.get_object(key).read()
     except oss2.exceptions.NoSuchKey:
@@ -63,24 +64,25 @@ def upload_staged(path, immutable, extra_headers=None):
 packages = stage / "v1" / "packages"
 if not packages.is_dir():
     raise SystemExit(f"Staged packages directory is missing: {packages}")
-details = stage / "v1" / "details"
-icons = stage / "v1" / "icons"
-if not details.is_dir() or not icons.is_dir():
-    raise SystemExit(f"Staged details or icons directory is missing under {stage}")
-
 # Details and icons are named after their content, so they never change once published.
+# A wrong first upload could not be corrected: check every one the directory names, then send.
 content_cache = "public, max-age=31536000, immutable"
-icon_types = {
-    summary["icon"]["sha256"]: summary["icon"]["type"]
-    for summary in json.loads(index)["summaries"] if "icon" in summary
-}
-for path in sorted(details.iterdir()):
-    upload_staged(path, immutable=True, extra_headers={
-        "Content-Type": "application/json", "Cache-Control": content_cache,
-    })
-for path in sorted(icons.iterdir()):
-    upload_staged(path, immutable=True, extra_headers={
-        "Content-Type": icon_types[path.name], "Cache-Control": content_cache,
+named = {}
+for summary in json.loads(index)["summaries"]:
+    detail = summary["detailSha256"]
+    named[stage / "v1" / "details" / f"{detail}.json"] = (detail, "application/json")
+    if "icon" in summary:
+        icon = summary["icon"]
+        named[stage / "v1" / "icons" / icon["sha256"]] = (icon["sha256"], icon["type"])
+checked = []
+for path, (digest, content_type) in sorted(named.items()):
+    data = path.read_bytes() if path.is_file() else None
+    if data is None or hashlib.sha256(data).hexdigest() != digest:
+        raise SystemExit(f"Staged file is missing or does not match its digest: {path}")
+    checked.append((path, data, content_type))
+for path, data, content_type in checked:
+    upload_staged(path, immutable=True, data=data, extra_headers={
+        "Content-Type": content_type, "Cache-Control": content_cache,
     })
 
 files = sorted(path for path in packages.rglob("*") if path.is_file())
