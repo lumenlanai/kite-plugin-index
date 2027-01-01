@@ -883,7 +883,7 @@ func TestOldCoreV0542ReadsProtocol15Index(t *testing.T) {
 	}
 	var index directory
 	if err := json.Unmarshal(published, &index); err != nil || len(index.Summaries) != 4 {
-		t.Fatalf("top-level summaries = %+v, %v", index.Summaries, err)
+		t.Errorf("top-level summaries = %+v, %v", index.Summaries, err)
 	}
 	if err := checkImmutable(root, indexPath); err != nil {
 		t.Fatal(err)
