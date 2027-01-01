@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/lumenlanai/kite/pluginsdk/manifest"
@@ -850,9 +851,12 @@ func TestOldCoreV0542ReadsProtocol15Index(t *testing.T) {
 	}
 
 	root, _ := fixture(t)
+	served := fstest.MapFS{}
 	for version, protocol := range map[string]string{"1.0.0": "1.0", "1.1.0": "1.1", "1.3.0": "1.3"} {
-		dir := addRelease(t, root, version)
-		changeReleaseProtocol(t, dir, protocol)
+		quill := fmt.Appendf(nil, `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"quill","version":%q,
+			"extensions":{"com.lumenlan.kite":{"protocol":%q,"toolPrefix":"quill","displayName":{"zh":"羽毛笔","en":"Quill"},
+			"description":{"zh":"写短文","en":"Write short pieces"},"category":"product","tools":{}}}}`, version, protocol)
+		publishPackage(t, root, served, map[string][]byte{"plugin.json": quill, "mcp.json": []byte(emptyMCPJSON)}, "")
 	}
 	office := mutateManifest(t, protocol15Fixture(t, "office-preview", "plugin"), func(kite map[string]any) {
 		tools := kite["tools"].(map[string]any)
@@ -865,11 +869,23 @@ func TestOldCoreV0542ReadsProtocol15Index(t *testing.T) {
 			"events":   []any{"authz_pending", "machine_offline"},
 		}
 	})
-	writeProtocol15Release(t, root, "office-preview", "official", "", "", office, []byte("package"),
+	publishPackage(t, root, served, map[string][]byte{"plugin.json": office,
+		"mcp.json": protocol15Fixture(t, "office-preview", "mcp"), "skills/office-preview/SKILL.md": []byte("# Guide\n")},
 		`,"app":true,"fileExtensions":[".docx",".pptx",".xlsx"],"notifyEvents":["authz_pending","machine_offline"]`)
 
-	index, err := buildIndex(root, "", "", time.Date(2026, time.December, 29, 0, 0, 0, 0, time.UTC))
+	indexPath := writeBuiltIndex(t, root)
+	if err := packagedFetcher(t, served).summarize(root, indexPath, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	published, err := os.ReadFile(indexPath)
 	if err != nil {
+		t.Fatal(err)
+	}
+	var index directory
+	if err := json.Unmarshal(published, &index); err != nil || len(index.Summaries) != 4 {
+		t.Errorf("top-level summaries = %+v, %v", index.Summaries, err)
+	}
+	if err := checkImmutable(root, indexPath); err != nil {
 		t.Fatal(err)
 	}
 	if len(index.Plugins) != 2 || len(index.ProtocolReleases["1.3"]) != 1 || len(index.ProtocolReleases["1.5"]) != 1 {
@@ -877,7 +893,7 @@ func TestOldCoreV0542ReadsProtocol15Index(t *testing.T) {
 			len(index.ProtocolReleases["1.3"]), len(index.ProtocolReleases["1.5"]))
 	}
 	var document oldDocument
-	if err := json.Unmarshal(directoryBytes(t, index), &document); err != nil {
+	if err := json.Unmarshal(published, &document); err != nil {
 		t.Fatalf("v0.54.2 decode failed: %v", err)
 	}
 	if len(document.Plugins) != 2 || len(document.ProtocolReleases["1.3"]) != 1 || len(document.ProtocolReleases["1.5"]) != 1 {

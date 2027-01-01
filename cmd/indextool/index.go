@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/lumenlanai/kite/pluginsdk/manifest"
 )
 
 type directory struct {
@@ -22,6 +24,9 @@ type directory struct {
 	Builtin          []builtinEntry               `json:"builtin"`
 	Revoked          []revocation                 `json:"revoked"`
 	Reserved         []reservedName               `json:"reserved"`
+	// Summaries describes each listed release. It is a separate key so that the release entries,
+	// which are immutable once published, stay as they are.
+	Summaries []manifest.Summary `json:"summaries,omitempty"`
 }
 
 // add lists a release where the cores that can install its protocol look for it.

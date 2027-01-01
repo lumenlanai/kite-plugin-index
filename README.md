@@ -88,11 +88,13 @@ syncs release files to the origin and signs them. This repository's
 in GitHub Actions.
 
 The publication workflow runs on `v*` tags in the `plugin-release` environment.
-Set `PLUGIN_INDEX_URL` to the published HTTPS URL ending in `/index.json`;
+Set `PLUGIN_INDEX_URL` to the published HTTPS URL whose path is `/v1/index.json`;
 the adjacent file ending in `.sig` holds the signature. Set
 `PLUGIN_OSS_ENDPOINT` to the public regional HTTPS OSS endpoint and
-`PLUGIN_OSS_BUCKET` to the bucket that serves that URL. The index and package
-URL paths determine their object keys in the bucket.
+`PLUGIN_OSS_BUCKET` to the bucket that serves that URL. The index is stored at
+the object key `v1/index.json`; package URL paths determine their object keys.
+Publication also produces files named by content digest under `v1/details/` and
+`v1/icons/`.
 
 The workflow verifies the previous signed directory before building its
 successor. A first release requires the previous index URL to return HTTP 404
