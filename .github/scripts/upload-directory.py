@@ -1,6 +1,7 @@
-"""Publish packages, release signatures, and the directory to OSS in order."""
+"""Publish details, icons, packages, release signatures, and the directory to OSS in order."""
 
 import argparse
+import json
 import os
 from pathlib import Path
 import re
@@ -39,7 +40,7 @@ index = Path("index.json").read_bytes()
 signature = Path("index.json.sig").read_bytes()
 
 
-def upload_staged(path, immutable):
+def upload_staged(path, immutable, extra_headers=None):
     key = path.relative_to(stage).as_posix()
     data = path.read_bytes()
     try:
@@ -53,6 +54,7 @@ def upload_staged(path, immutable):
     object_headers = {"Content-Type": "application/json" if path.name in (
         "release.json", "plugin.json", "release.json.sig"
     ) else "application/zip"}
+    object_headers.update(extra_headers or {})
     if immutable:
         object_headers["x-oss-forbid-overwrite"] = "true"
     bucket.put_object(key, data, headers=object_headers)
@@ -61,6 +63,26 @@ def upload_staged(path, immutable):
 packages = stage / "v1" / "packages"
 if not packages.is_dir():
     raise SystemExit(f"Staged packages directory is missing: {packages}")
+details = stage / "v1" / "details"
+icons = stage / "v1" / "icons"
+if not details.is_dir() or not icons.is_dir():
+    raise SystemExit(f"Staged details or icons directory is missing under {stage}")
+
+# Details and icons are named after their content, so they never change once published.
+content_cache = "public, max-age=31536000, immutable"
+icon_types = {
+    summary["icon"]["sha256"]: summary["icon"]["type"]
+    for summary in json.loads(index)["summaries"] if "icon" in summary
+}
+for path in sorted(details.iterdir()):
+    upload_staged(path, immutable=True, extra_headers={
+        "Content-Type": "application/json", "Cache-Control": content_cache,
+    })
+for path in sorted(icons.iterdir()):
+    upload_staged(path, immutable=True, extra_headers={
+        "Content-Type": icon_types[path.name], "Cache-Control": content_cache,
+    })
+
 files = sorted(path for path in packages.rglob("*") if path.is_file())
 signatures = [path for path in files if path.suffix == ".sig"]
 for path in files:

@@ -4,6 +4,7 @@ on:
   push:
     tags: ['v*']
   # A manual run is a rehearsal: it goes through every step up to signing and never signs or uploads.
+  # It stays outside the plugin-release environment, so it holds no signing key or upload credential.
   workflow_dispatch:
 
 permissions:
@@ -16,7 +17,7 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-24.04
-    environment: plugin-release
+    environment: ${{ github.event_name == 'push' && 'plugin-release' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -35,7 +36,7 @@ jobs:
         id: directory
         shell: bash
         env:
-          PLUGIN_INDEX_URL: ${{ vars.PLUGIN_INDEX_URL }}
+          PLUGIN_INDEX_URL: ${{ github.event_name == 'push' && vars.PLUGIN_INDEX_URL || github.event_name == 'workflow_dispatch' && 'https://plugins.lumenlan.com/v1/index.json' || '' }}
         run: |
           : "${PLUGIN_INDEX_URL:?Configure PLUGIN_INDEX_URL in plugin-release}"
           previous="$RUNNER_TEMP/previous-index.json"
@@ -88,6 +89,21 @@ jobs:
           else
             go run ./cmd/indextool stage --first --out "$RUNNER_TEMP/plugin-stage"
           fi
+      - name: Summarize the directory
+        run: go run ./cmd/indextool summarize --out "$RUNNER_TEMP/plugin-stage"
+      - name: Collect the rehearsal output
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          mkdir -p "$RUNNER_TEMP/rehearsal/v1"
+          cp index.json "$RUNNER_TEMP/rehearsal/index.json"
+          cp -R "$RUNNER_TEMP/plugin-stage/v1/details" "$RUNNER_TEMP/plugin-stage/v1/icons" "$RUNNER_TEMP/rehearsal/v1/"
+      - name: Keep the rehearsal output
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plugin-directory-rehearsal
+          path: ${{ runner.temp }}/rehearsal
+          if-no-files-found: error
       - name: Sign the directory
         if: github.event_name == 'push'
         env:

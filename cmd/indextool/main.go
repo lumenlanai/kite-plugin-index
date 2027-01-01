@@ -16,7 +16,7 @@ func main() {
 }
 
 func run(args []string) error {
-	const usage = "usage: indextool verify | build (--first | --prev PATH --prev-sig PATH) | check-reserved --prev PATH --next PATH | check-immutable --prev PATH | check-icons (--first | --prev PATH | --added) | check-apps (--first | --prev PATH | --added) | check-packages (--first | --prev PATH | --added) | fetch-core | stage (--first | --prev PATH) --out DIR | sign --out DIR"
+	const usage = "usage: indextool verify | build (--first | --prev PATH --prev-sig PATH) | check-reserved --prev PATH --next PATH | check-immutable --prev PATH | check-icons (--first | --prev PATH | --added) | check-apps (--first | --prev PATH | --added) | check-packages (--first | --prev PATH | --added) | fetch-core | stage (--first | --prev PATH) --out DIR | summarize --out DIR | sign --out DIR"
 	if len(args) == 0 {
 		return errors.New(usage)
 	}
@@ -42,7 +42,7 @@ func run(args []string) error {
 		flags.BoolVar(&first, "first", false, "stage all releases")
 		flags.StringVar(&prev, "prev", "", "previous directory")
 		flags.StringVar(&out, "out", "", "staging directory")
-	case "sign":
+	case "summarize", "sign":
 		flags.StringVar(&out, "out", "", "staging directory")
 	case "verify", "fetch-core":
 	default:
@@ -122,6 +122,11 @@ func run(args []string) error {
 			return errors.New(usage)
 		}
 		return newPackageFetcher("https://github.com").stage(".", prev, out)
+	case "summarize":
+		if out == "" {
+			return errors.New(usage)
+		}
+		return newPackageFetcher("https://github.com").summarize(".", "index.json", out)
 	case "sign":
 		if out == "" {
 			return errors.New(usage)
