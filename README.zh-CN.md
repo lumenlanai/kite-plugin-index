@@ -62,10 +62,11 @@
 在 GitHub Actions 中，插件签名私钥只存于本仓的 `plugin-release` 环境。
 
 发布工作流由 `v*` 标签触发，在 `plugin-release` 环境中运行。将
-`PLUGIN_INDEX_URL` 设为以 `/index.json` 结尾的 HTTPS 发布地址，签名文件
+`PLUGIN_INDEX_URL` 设为路径是 `/v1/index.json` 的 HTTPS 发布地址，签名文件
 的地址为该地址加 `.sig`。将 `PLUGIN_OSS_ENDPOINT` 设为地域对应的
 公网 OSS HTTPS 端点，将 `PLUGIN_OSS_BUCKET` 设为服务该发布地址的存储桶。
-目录与插件包的发布地址路径决定桶内的对象键。
+目录在桶内的对象键固定为 `v1/index.json`，插件包的对象键由其发布地址路径决定。
+发布时还会在 `v1/details/` 与 `v1/icons/` 下生成按内容摘要命名的文件。
 
 工作流在生成新目录前校验上一版的签名。首次发布要求上一版目录地址返回 HTTP 404，
 且没有更早的 `v*` 标签。新目录的 `generatedAt` 须晚于上一版，并保留旧目录的全部
