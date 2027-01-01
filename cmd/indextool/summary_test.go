@@ -69,7 +69,7 @@ func TestSummarizeDirectory(t *testing.T) {
 			"extensions":{"com.lumenlan.kite":{"protocol":"1.3","toolPrefix":"nimbus","displayName":{"zh":"云朵","en":"Nimbus"},
 			"description":{"zh":"查看云朵上的服务","en":"See services on Nimbus"},"category":"ops","tools":{},
 			"connect":{"site":{"id":"nimbus","name":{"zh":"云朵","en":"Nimbus"}},"methods":[{"id":"token","type":"secret","label":{"zh":"令牌","en":"Token"},
-			"credentialType":"token","fields":[{"key":"token","vaultField":"token","label":{"zh":"令牌","en":"Token"},"secret":true}],"delivery":{"mode":"handoff"}}]}}}}}`
+			"credentialType":"token","fields":[{"key":"token","vaultField":"token","label":{"zh":"令牌","en":"Token"},"secret":true}],"delivery":{"mode":"handoff"}}]}}}}`
 		opsMCP = `{"$schema":"https://agent-plugins.org/schemas/1.0.0/mcp.schema.json","mcpServers":{"nimbus":{"type":"streamable-http","url":"https://mcp.nimbus.example/mcp"}}}`
 		icon   = `<svg xmlns="http://www.w3.org/2000/svg"><rect width="16" height="16"/></svg>`
 		guide  = "# Nimbus\n\nUse <list> & read.\n"
