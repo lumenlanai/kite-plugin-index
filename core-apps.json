@@ -15,5 +15,6 @@
   {"name": "action-insights", "coreTag": "v0.56.0-rc3"},
   {"name": "debug-pages", "coreTag": "v0.56.0-rc3"},
   {"name": "cloud-computers", "coreTag": "v0.56.0-rc3"},
-  {"name": "ops", "coreTag": "v0.57.0-rc1"}
+  {"name": "ops", "coreTag": "v0.57.0-rc1"},
+  {"name": "ops", "coreTag": "v0.57.0-rc3"}
 ]
